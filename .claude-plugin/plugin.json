@@ -1,0 +1,14 @@
+{
+  "name": "planpeek",
+  "version": "0.1.1",
+  "description": "Zero-upload SQL EXPLAIN ANALYZE flamegraph, row-misestimate detector, plan diff, and CREATE INDEX advisor for PostgreSQL, SQLite, and DuckDB.",
+  "author": {
+    "name": "sagox",
+    "url": "https://github.com/sagox"
+  },
+  "repository": "https://github.com/sagox/planpeek",
+  "license": "MIT",
+  "keywords": ["postgresql", "explain-analyze", "flamegraph", "sql", "mcp", "index-advisor"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

@@ -32,6 +32,9 @@ Index Candidates (heuristic DDL — verify pg_stats/existing indexes):
 ## Install
 
 ```bash
+# Agent Skill (Claude Code, Codex, Cursor, OpenCode)
+npx skills add sagox/planpeek
+
 # Homebrew (macOS & Linux)
 brew install sagox/tap/planpeek
 
