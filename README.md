@@ -99,6 +99,12 @@ Exposed MCP tools:
 - `suggest_indexes` — Equality-before-range-before-sort composite index DDL extraction.
 - `generate_flamegraph_svg` — Self-contained SVG flamegraph.
 
+#### Glama MCP Server Directory
+
+Browse `planpeek`'s MCP tools, quality checks, or inspect it online via the [Glama MCP Server Listing](https://glama.ai/mcp/servers/sagox/planpeek):
+
+[![planpeek MCP server](https://glama.ai/mcp/servers/sagox/planpeek/badge)](https://glama.ai/mcp/servers/sagox/planpeek)
+
 ### 4. Artifact-Based GitHub Action
 
 Compare `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` snapshots exported by your seeded integration tests, benchmark suite, or ephemeral database branch:
