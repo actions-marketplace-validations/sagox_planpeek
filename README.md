@@ -105,7 +105,7 @@ Compare `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` snapshots exported by your see
 
 ```yaml
 - name: Diff query plan against baseline
-  uses: sagox/planpeek@v0.1.0
+  uses: sagox/planpeek@v0.1.1
   with:
     before-path: artifacts/explain-main.json
     after-path: artifacts/explain-pr.json

@@ -38,9 +38,10 @@ jobs:
           echo "WASM size: ${WASM_SIZE} bytes"
           test "$WASM_SIZE" -lt 524288
 
-      - name: Smoke test CLI & check playground JS syntax
+      - name: Smoke test CLI, Marketplace action.yml & playground JS
         run: |
           node --check web/app.js
+          python3 -c 'import re; txt=open("action.yml").read(); d=re.search(r"^description:\s*\"([^\"]+)\"", txt, re.M).group(1); assert len(d) < 125, f"action.yml description too long: {len(d)}"; print("action.yml description len:", len(d))'
           ./target/release/planpeek analyze fixtures/pg_before.json --format json | grep -q 'CREATE INDEX CONCURRENTLY'
           ./target/release/planpeek diff fixtures/pg_before.json fixtures/pg_after.json
           ./target/release/planpeek check fixtures/pg_after.json --max-ms 10 --no-seq-scan-over 100

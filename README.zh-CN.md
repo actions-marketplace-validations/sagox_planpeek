@@ -42,7 +42,7 @@ cargo install --git https://github.com/sagox/planpeek
      npx skills add sagox/planpeek
      ```
 
-4. **基于快照的 GitHub Action (`sagox/planpeek@v0.1.0`)**
+4. **基于快照的 GitHub Action (`sagox/planpeek@v0.1.1`)**
    - 对集成测试或基准测试导出的 `EXPLAIN (ANALYZE, FORMAT JSON)` 快照执行 `diff` / `check`，在 PR 中汇总耗时对比与一键跳转 WASM 火焰图的链接。
 
 ---
