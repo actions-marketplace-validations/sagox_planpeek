@@ -1,0 +1,15 @@
+[package]
+name = "planpeek"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description.workspace = true
+
+[[bin]]
+name = "planpeek"
+path = "src/main.rs"
+
+[dependencies]
+planpeek-core = { path = "../planpeek-core" }

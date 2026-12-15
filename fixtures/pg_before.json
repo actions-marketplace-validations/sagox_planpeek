@@ -1,0 +1,71 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 48210.45,
+      "Total Cost": 48210.58,
+      "Plan Rows": 50,
+      "Plan Width": 72,
+      "Actual Startup Time": 1812.340,
+      "Actual Total Time": 1842.190,
+      "Actual Rows": 50,
+      "Actual Loops": 1,
+      "Shared Hit Blocks": 412,
+      "Shared Read Blocks": 18450,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Temp Read Blocks": 6420,
+      "Temp Written Blocks": 6425,
+      "Plans": [
+        {
+          "Node Type": "Sort",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 48210.45,
+          "Total Cost": 48565.45,
+          "Plan Rows": 142000,
+          "Plan Width": 72,
+          "Actual Startup Time": 1812.332,
+          "Actual Total Time": 1841.910,
+          "Actual Rows": 50,
+          "Actual Loops": 1,
+          "Sort Key": ["orders.created_at DESC"],
+          "Sort Method": "external merge",
+          "Sort Space Used": 51400,
+          "Sort Space Type": "Disk",
+          "Shared Hit Blocks": 412,
+          "Shared Read Blocks": 18450,
+          "Temp Read Blocks": 6420,
+          "Temp Written Blocks": 6425,
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "orders",
+              "Alias": "orders",
+              "Startup Cost": 0.00,
+              "Total Cost": 39810.00,
+              "Plan Rows": 1,
+              "Plan Width": 72,
+              "Actual Startup Time": 0.095,
+              "Actual Total Time": 1590.420,
+              "Actual Rows": 142000,
+              "Actual Loops": 1,
+              "Filter": "((org_id = 42) AND (status = 'pending'::text) AND (created_at >= '2026-11-01'::date))",
+              "Rows Removed by Filter": 1858000,
+              "Shared Hit Blocks": 412,
+              "Shared Read Blocks": 18450
+            }
+          ]
+        }
+      ]
+    },
+    "Planning Time": 0.480,
+    "Execution Time": 1842.650
+  }
+]

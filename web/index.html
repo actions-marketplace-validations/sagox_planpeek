@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none';" />
+  <title>planpeek — Zero-Upload SQL EXPLAIN ANALYZE Flamegraph &amp; Index Advisor</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">planpeek</span>
+      <span class="pill" id="wasm-status">Loading Rust-WASM…</span>
+    </div>
+    <div class="actions">
+      <div class="mode-switch" role="tablist" aria-label="Mode">
+        <button id="mode-analyze" class="tab active" type="button">Analyze &amp; Flamegraph</button>
+        <button id="mode-diff" class="tab" type="button">Before / After Diff</button>
+      </div>
+      <button id="btn-share" class="btn secondary" type="button" title="Copy #plan= URL fragment (never touches a server)">Copy #plan= Link</button>
+      <button id="btn-theme" class="btn secondary" type="button" aria-label="Toggle theme">Theme</button>
+      <a class="btn ghost" href="https://github.com/sagox/planpeek" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="presets">
+      <span class="label">Presets:</span>
+      <button class="chip" type="button" data-preset="pg-slow">Postgres Slow Query (142,000x Skew)</button>
+      <button class="chip" type="button" data-preset="pg-diff">Before vs After Index Fix (1842ms → 3.4ms)</button>
+      <button class="chip" type="button" data-preset="pg-text">Postgres Text EXPLAIN ANALYZE</button>
+      <button class="chip" type="button" data-preset="sqlite">SQLite EXPLAIN QUERY PLAN</button>
+      <button class="chip" type="button" data-preset="duckdb">DuckDB Profile JSON</button>
+    </section>
+
+    <section class="input-grid" id="input-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h2 id="primary-input-title">Paste SQL EXPLAIN (JSON or Text)</h2>
+          <span class="hint">100% local in browser RAM · `connect-src 'none'`</span>
+        </div>
+        <textarea id="plan-input" spellcheck="false" placeholder="Paste PostgreSQL EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON), text EXPLAIN ANALYZE, SQLite EXPLAIN QUERY PLAN, or DuckDB JSON..."></textarea>
+      </div>
+      <div class="panel hidden" id="diff-panel">
+        <div class="panel-head">
+          <h2>After Plan (Candidate)</h2>
+          <span class="hint">Compare latency, cost, buffer reads &amp; scan changes</span>
+        </div>
+        <textarea id="plan-after-input" spellcheck="false" placeholder="Paste candidate EXPLAIN output to compare against Before plan..."></textarea>
+      </div>
+    </section>
+
+    <section class="summary-bar" id="summary-bar"></section>
+
+    <section class="panel" id="flame-panel">
+      <div class="panel-head">
+        <h2>Execution Flamegraph</h2>
+        <div class="head-actions">
+          <button id="btn-download-svg" class="btn secondary small" type="button">Download SVG</button>
+        </div>
+      </div>
+      <div id="flame-container" class="flame-container"></div>
+    </section>
+
+    <section class="results-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Diagnostics &amp; Hotspots</h2>
+        </div>
+        <div id="diagnostics-list" class="list"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>CREATE INDEX Candidates</h2>
+        </div>
+        <div id="index-list" class="list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>planpeek runs the exact Rust core compiled to WebAssembly. Zero telemetry, zero uploads.</span>
+    <span><a href="https://github.com/sagox/planpeek#limitations--non-goals" target="_blank" rel="noopener noreferrer">Limitations &amp; Non-Goals</a></span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

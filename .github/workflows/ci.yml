@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Format & Lint
+        run: |
+          cargo fmt --check
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run unit & integration tests
+        run: cargo test --workspace
+
+      - name: Build release binary & check size budget
+        run: |
+          cargo build --release --bin planpeek
+          SIZE=$(stat -c%s target/release/planpeek)
+          echo "Binary size: ${SIZE} bytes"
+          test "$SIZE" -lt 5242880
+
+      - name: Build WASM target & check bundle size
+        run: |
+          cargo build -p planpeek-wasm --target wasm32-unknown-unknown --release
+          WASM_SIZE=$(stat -c%s target/wasm32-unknown-unknown/release/planpeek_wasm.wasm)
+          echo "WASM size: ${WASM_SIZE} bytes"
+          test "$WASM_SIZE" -lt 524288
+
+      - name: Smoke test CLI & check playground JS syntax
+        run: |
+          node --check web/app.js
+          ./target/release/planpeek analyze fixtures/pg_before.json --format json | grep -q 'CREATE INDEX CONCURRENTLY'
+          ./target/release/planpeek diff fixtures/pg_before.json fixtures/pg_after.json
+          ./target/release/planpeek check fixtures/pg_after.json --max-ms 10 --no-seq-scan-over 100
+          ./target/release/planpeek flame fixtures/pg_before.json | grep -q '<svg'

@@ -1,0 +1,132 @@
+name: "planpeek SQL Plan Diff & Check"
+description: "Diff or gate CI-captured SQL EXPLAIN (ANALYZE, FORMAT JSON) snapshots, detect regressions, and link to a zero-upload WASM flamegraph."
+author: "sagox"
+branding:
+  icon: "activity"
+  color: "orange"
+
+inputs:
+  plan-path:
+    description: "Path to EXPLAIN plan snapshot (JSON or text) exported by your seeded test/benchmark job"
+    required: false
+  before-path:
+    description: "Baseline EXPLAIN plan snapshot for before/after diffing"
+    required: false
+  after-path:
+    description: "Candidate EXPLAIN plan snapshot for before/after diffing"
+    required: false
+  fail-on-regression:
+    description: "Fail the step if latency regresses by more than this percentage (e.g. 10)"
+    required: false
+    default: "10"
+  max-ms:
+    description: "Optional max execution time threshold in milliseconds (check mode)"
+    required: false
+  max-misestimate:
+    description: "Optional max row-estimate skew ratio (check mode)"
+    required: false
+  no-seq-scan-over:
+    description: "Optional max rows allowed in a Seq Scan node (check mode)"
+    required: false
+  version:
+    description: "planpeek release tag to run (or 'latest')"
+    required: false
+    default: "v0.1.0"
+  comment-pr:
+    description: "Post or update a summary comment when running on pull_request with GITHUB_TOKEN"
+    required: false
+    default: "false"
+  github-token:
+    description: "Optional token for PR comments (defaults to github.token)"
+    required: false
+    default: ""
+
+outputs:
+  report-markdown:
+    description: "Generated Markdown summary report"
+    value: ${{ steps.run.outputs.report_markdown }}
+  share-url:
+    description: "Zero-upload #plan= playground URL for the analyzed/after plan"
+    value: ${{ steps.run.outputs.share_url }}
+  exit-code:
+    description: "Exit code returned by planpeek (0 = pass, 2 = regression/threshold failed)"
+    value: ${{ steps.run.outputs.exit_code }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install planpeek binary
+      shell: bash
+      run: |
+        set -euo pipefail
+        ARCH="$(uname -m)"
+        OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        case "${OS}-${ARCH}" in
+          linux-x86_64) TARGET="x86_64-unknown-linux-gnu" ;;
+          linux-aarch64|linux-arm64) TARGET="aarch64-unknown-linux-gnu" ;;
+          darwin-x86_64) TARGET="x86_64-apple-darwin" ;;
+          darwin-arm64) TARGET="aarch64-apple-darwin" ;;
+          *) echo "Unsupported runner ${OS}-${ARCH}" >&2; exit 1 ;;
+        esac
+        TAG="${{ inputs.version }}"
+        if [ "$TAG" = "latest" ]; then
+          BASE="https://github.com/sagox/planpeek/releases/latest/download"
+        else
+          BASE="https://github.com/sagox/planpeek/releases/download/${TAG}"
+        fi
+        TMP_DIR="$(mktemp -d)"
+        ARCHIVE="planpeek-${TARGET}.tar.gz"
+        curl -fsSL "${BASE}/${ARCHIVE}" -o "${TMP_DIR}/${ARCHIVE}"
+        curl -fsSL "${BASE}/sha256sums.txt" -o "${TMP_DIR}/sha256sums.txt"
+        (cd "$TMP_DIR" && grep " ${ARCHIVE}$" sha256sums.txt | sha256sum -c -)
+        tar -xzf "${TMP_DIR}/${ARCHIVE}" -C "$TMP_DIR"
+        install -m 0755 "${TMP_DIR}/planpeek" /usr/local/bin/planpeek 2>/dev/null || {
+          mkdir -p "$HOME/.local/bin"
+          install -m 0755 "${TMP_DIR}/planpeek" "$HOME/.local/bin/planpeek"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        }
+
+    - name: Run planpeek
+      id: run
+      shell: bash
+      run: |
+        set -uo pipefail
+        export PATH="$HOME/.local/bin:$PATH"
+        OUT_MD="$(mktemp)"
+        RC=0
+
+        if [ -n "${{ inputs.before-path }}" ] && [ -n "${{ inputs.after-path }}" ]; then
+          planpeek diff "${{ inputs.before-path }}" "${{ inputs.after-path }}" \
+            --format markdown \
+            --fail-on-regression "${{ inputs.fail-on-regression }}" \
+            --share-url > "$OUT_MD" || RC=$?
+        elif [ -n "${{ inputs.plan-path }}" ]; then
+          ARGS=("check" "${{ inputs.plan-path }}" "--format" "markdown")
+          [ -n "${{ inputs.max-ms }}" ] && ARGS+=("--max-ms" "${{ inputs.max-ms }}")
+          [ -n "${{ inputs.max-misestimate }}" ] && ARGS+=("--max-misestimate" "${{ inputs.max-misestimate }}")
+          [ -n "${{ inputs.no-seq-scan-over }}" ] && ARGS+=("--no-seq-scan-over" "${{ inputs.no-seq-scan-over }}")
+          planpeek "${ARGS[@]}" > "$OUT_MD" || RC=$?
+        else
+          echo "Provide either plan-path or both before-path and after-path." >&2
+          exit 1
+        fi
+
+        cat "$OUT_MD" >> "$GITHUB_STEP_SUMMARY"
+
+        {
+          echo "exit_code=$RC"
+          echo "report_markdown<<__PLANPEEK_EOF__"
+          cat "$OUT_MD"
+          echo "__PLANPEEK_EOF__"
+        } >> "$GITHUB_OUTPUT"
+
+        SHARE_URL="$(grep -oE 'https://sagox\.github\.io/planpeek/#plan=[A-Za-z0-9_-]+' "$OUT_MD" | head -n1 || true)"
+        echo "share_url=$SHARE_URL" >> "$GITHUB_OUTPUT"
+
+        if [ "${{ inputs.comment-pr }}" = "true" ] && [ -n "${{ inputs.github-token }}" ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file "$OUT_MD" || true
+        fi
+
+        exit "$RC"
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}

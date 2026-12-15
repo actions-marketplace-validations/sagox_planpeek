@@ -1,0 +1,22 @@
+[workspace]
+members = [
+    "crates/planpeek-core",
+    "crates/planpeek-cli",
+    "crates/planpeek-wasm",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/sagox/planpeek"
+homepage = "https://sagox.github.io/planpeek/"
+description = "Zero-upload SQL EXPLAIN ANALYZE flamegraph, row-misestimate detector, plan diff, and CREATE INDEX advisor"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
