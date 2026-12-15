@@ -103,7 +103,7 @@ Exposed MCP tools:
 
 Browse `planpeek`'s MCP tools, quality checks, or inspect it online via the [Glama MCP Server Listing](https://glama.ai/mcp/servers/sagox/planpeek):
 
-[![planpeek MCP server](https://glama.ai/mcp/servers/sagox/planpeek/badge)](https://glama.ai/mcp/servers/sagox/planpeek)
+[![sagox/planpeek MCP server](https://glama.ai/mcp/servers/sagox/planpeek/badges/score.svg)](https://glama.ai/mcp/servers/sagox/planpeek)
 
 ### 4. Artifact-Based GitHub Action
 
