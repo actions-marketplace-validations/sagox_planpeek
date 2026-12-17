@@ -1,5 +1,7 @@
 # planpeek
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sagox-planpeek-fac00cef/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sagox-planpeek-fac00cef)
+
 **474 KB single-binary, zero-dependency SQL `EXPLAIN ANALYZE` flamegraph, row-misestimate detector, plan diff, and `CREATE INDEX` advisor — running 100% offline.**
 
 [Live Rust-WASM Playground](https://sagox.github.io/planpeek/) · [中文文档](README.zh-CN.md) · [Agent Skill](SKILL.md)

@@ -1,5 +1,7 @@
 # planpeek
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sagox-planpeek-fac00cef/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sagox-planpeek-fac00cef)
+
 **仅 474 KB、零外部依赖的单文件 SQL `EXPLAIN ANALYZE` 火焰图、行数误判检测、执行计划 Diff 与索引建议工具（100% 离线运行）。**
 
 [在线 Rust-WASM 体验](https://sagox.github.io/planpeek/) · [English README](README.md) · [Agent Skill](SKILL.md)
