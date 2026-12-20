@@ -8,7 +8,7 @@
 
 ![planpeek SVG 火焰图](docs/flamegraph-preview.svg)
 
-无需数据库连接串，无需上传 SQL 到第三方 SaaS，无需安装 Node/Python。将 PostgreSQL `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`、文本格式 `EXPLAIN ANALYZE`、SQLite `EXPLAIN QUERY PLAN` 或 DuckDB JSON 管道输入 `planpeek`，或在浏览器端直接用 WebAssembly 解析（严格 `connect-src 'none'`，零网络请求）。
+无需数据库连接串，无需上传 SQL 到第三方 SaaS，无需安装 Node/Python。将 PostgreSQL `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`、文本格式 `EXPLAIN ANALYZE`、SQLite `EXPLAIN QUERY PLAN` 或 DuckDB JSON 管道输入 `planpeek`，或在浏览器端直接用 WebAssembly 解析（严格 `connect-src 'self'`，零网络请求）。
 
 ---
 

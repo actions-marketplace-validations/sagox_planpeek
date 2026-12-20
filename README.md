@@ -8,7 +8,7 @@
 
 ![planpeek SVG Flamegraph](docs/flamegraph-preview.svg)
 
-No database credentials. No SaaS uploads. No Node/Python runtime. Pipe `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, PostgreSQL text plans, SQLite `EXPLAIN QUERY PLAN`, or DuckDB JSON straight into `planpeek` — or inspect plans in your browser via WebAssembly (`connect-src 'none'`).
+No database credentials. No SaaS uploads. No Node/Python runtime. Pipe `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, PostgreSQL text plans, SQLite `EXPLAIN QUERY PLAN`, or DuckDB JSON straight into `planpeek` — or inspect plans in your browser via WebAssembly (`connect-src 'self'`).
 
 ```console
 $ pbpaste | planpeek
@@ -71,7 +71,7 @@ planpeek check fixtures/pg_after.json --max-ms 25 --max-misestimate 50 --no-seq-
 
 ### 2. Zero-Upload Rust-WASM Playground
 
-Open [https://sagox.github.io/planpeek/](https://sagox.github.io/planpeek/) to inspect plans entirely in browser memory (`CSP: connect-src 'none'`).
+Open [https://sagox.github.io/planpeek/](https://sagox.github.io/planpeek/) to inspect plans entirely in browser memory (`CSP: connect-src 'self'`).
 
 - Share any plan safely via URL fragment (`#plan=...`) — the query plan never leaves your browser or hits a server.
 - Switch between **Analyze & Flamegraph** and **Before / After Diff** with 1-click `CREATE INDEX` copy and SVG download.

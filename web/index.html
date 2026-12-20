@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none';" />
   <title>planpeek — Zero-Upload SQL EXPLAIN ANALYZE Flamegraph &amp; Index Advisor</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -38,7 +38,7 @@
       <div class="panel">
         <div class="panel-head">
           <h2 id="primary-input-title">Paste SQL EXPLAIN (JSON or Text)</h2>
-          <span class="hint">100% local in browser RAM · `connect-src 'none'`</span>
+          <span class="hint">100% local in browser RAM · `connect-src 'self'`</span>
         </div>
         <textarea id="plan-input" spellcheck="false" placeholder="Paste PostgreSQL EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON), text EXPLAIN ANALYZE, SQLite EXPLAIN QUERY PLAN, or DuckDB JSON..."></textarea>
       </div>
