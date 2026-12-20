@@ -249,6 +249,8 @@
       lastSvg = svgOut;
       const doc = new DOMParser().parseFromString(svgOut, "image/svg+xml");
       if (doc.documentElement && doc.documentElement.nodeName === "svg") {
+        // Standalone SVG keeps <style> in lastSvg; inline DOM copy uses web/style.css under strict style-src 'self'
+        doc.documentElement.querySelectorAll("style").forEach((el) => el.remove());
         elFlame.appendChild(document.importNode(doc.documentElement, true));
       }
     }
