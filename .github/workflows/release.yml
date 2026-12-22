@@ -18,22 +18,27 @@ jobs:
             target: x86_64-unknown-linux-gnu
             ext: ""
             archive: tar.gz
+            zigbuild: false
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             ext: ""
             archive: tar.gz
-          - os: macos-latest
+            zigbuild: false
+          - os: ubuntu-latest
             target: aarch64-apple-darwin
             ext: ""
             archive: tar.gz
-          - os: macos-latest
+            zigbuild: true
+          - os: ubuntu-latest
             target: x86_64-apple-darwin
             ext: ""
             archive: tar.gz
+            zigbuild: true
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             ext: ".exe"
             archive: zip
+            zigbuild: false
 
     runs-on: ${{ matrix.os }}
     steps:
@@ -43,8 +48,25 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - name: Build release binary
+      - name: Setup Zig & cargo-zigbuild for Darwin cross-compile
+        if: matrix.zigbuild == true
+        uses: goto-bus-stop/setup-zig@v2
+        with:
+          version: 0.13.0
+
+      - name: Install cargo-zigbuild
+        if: matrix.zigbuild == true
+        uses: taiki-e/install-action@cargo-zigbuild
+
+      - name: Build release binary (native)
+        if: matrix.zigbuild == false
         run: cargo build --release --bin planpeek --target ${{ matrix.target }}
+
+      - name: Build release binary (zigbuild)
+        if: matrix.zigbuild == true
+        run: |
+          cargo zigbuild --release --bin planpeek --target ${{ matrix.target }}
+          file target/${{ matrix.target }}/release/planpeek
 
       - name: Package artifact (Unix)
         if: matrix.archive == 'tar.gz'
