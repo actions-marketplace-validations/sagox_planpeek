@@ -1,0 +1,10 @@
+{
+  "name": "planpeek",
+  "version": "0.2.0",
+  "description": "Zero-upload SQL EXPLAIN ANALYZE flamegraph, plan diff SVG, SQL migration auditor, and CREATE INDEX advisor for PostgreSQL, SQLite, and DuckDB.",
+  "author": "sagox",
+  "repository": "https://github.com/sagox/planpeek",
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcp": "./.mcp.json"
+}

@@ -1,4 +1,5 @@
 use planpeek_core::model::{AnalysisReport, DiffReport, Severity};
+use planpeek_core::ScanReport;
 
 pub fn render_analysis_text(rep: &AnalysisReport, share_url: Option<&str>) -> String {
     let mut out = String::new();
@@ -194,6 +195,99 @@ pub fn render_diff_markdown(diff: &DiffReport, share_url: Option<&str>) -> Strin
         out.push_str(&format!(
             "\n[Inspect interactive WASM flamegraph (zero server upload)]({url})\n"
         ));
+    }
+    out
+}
+
+pub fn render_scan_text(rep: &ScanReport) -> String {
+    let mut out = String::new();
+    out.push_str(&format!(
+        "planpeek scan — {} | files: {} | statements: {} | issues: {} (crit={} warn={} info={})\n",
+        rep.root_path,
+        rep.files_scanned,
+        rep.statements_scanned,
+        rep.issues.len(),
+        rep.critical_count,
+        rep.warning_count,
+        rep.info_count
+    ));
+
+    if rep.issues.is_empty() {
+        out.push_str("\nNo SQL, schema, or migration safety issues detected.\n");
+        return out;
+    }
+
+    out.push_str("\nFindings:\n");
+    for issue in &rep.issues {
+        let tag = match issue.severity {
+            Severity::Critical => "[CRIT]",
+            Severity::Warning => "[WARN]",
+            Severity::Info => "[INFO]",
+        };
+        out.push_str(&format!(
+            "  {tag} {}:{} ({}) — {}\n",
+            issue.file, issue.line, issue.rule, issue.title
+        ));
+        out.push_str(&format!("         {}\n", issue.detail));
+        if let Some(sug) = &issue.suggestion {
+            out.push_str(&format!("         Fix: {sug}\n"));
+        }
+    }
+
+    if !rep.suggested_indexes.is_empty() {
+        out.push_str("\nCopyable Safe Index DDL:\n");
+        for ddl in &rep.suggested_indexes {
+            out.push_str(&format!("  {ddl}\n"));
+        }
+    }
+    out
+}
+
+pub fn render_scan_markdown(rep: &ScanReport) -> String {
+    let mut out = String::new();
+    out.push_str(&format!(
+        "### planpeek SQL & Migration Audit (`{}`)\n\n",
+        rep.root_path
+    ));
+    out.push_str(&format!(
+        "- **Files Scanned:** `{}` (`{}` statements/models)\n- **Issues:** `{}` (`{}` critical, `{}` warning)\n\n",
+        rep.files_scanned,
+        rep.statements_scanned,
+        rep.issues.len(),
+        rep.critical_count,
+        rep.warning_count
+    ));
+
+    if rep.issues.is_empty() {
+        out.push_str("All scanned SQL, schema, and migration files passed without issues.\n");
+        return out;
+    }
+
+    out.push_str("| Severity | Location | Rule | Finding | Fix |\n|---|---|---|---|---|\n");
+    for issue in &rep.issues {
+        let fix = issue
+            .suggestion
+            .as_deref()
+            .unwrap_or("—")
+            .replace('|', "\\|");
+        let title = issue.title.replace('|', "\\|");
+        out.push_str(&format!(
+            "| `{}` | `{}:{}` | `{}` | {} | `{}` |\n",
+            issue.severity.as_str().to_ascii_uppercase(),
+            issue.file,
+            issue.line,
+            issue.rule,
+            title,
+            fix
+        ));
+    }
+
+    if !rep.suggested_indexes.is_empty() {
+        out.push_str("\n**Suggested Safe Index DDL:**\n```sql\n");
+        for ddl in &rep.suggested_indexes {
+            out.push_str(&format!("{ddl}\n"));
+        }
+        out.push_str("```\n");
     }
     out
 }

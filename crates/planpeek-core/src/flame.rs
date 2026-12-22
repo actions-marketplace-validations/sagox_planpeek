@@ -1,4 +1,4 @@
-use crate::model::{AnalysisReport, PlanNode};
+use crate::model::{AnalysisReport, DiffReport, PlanNode};
 
 struct FlameRect {
     depth: usize,
@@ -133,6 +133,288 @@ pub fn render_flamegraph_svg(report: &AnalysisReport, width: u32) -> String {
     out
 }
 
+pub fn render_diff_svg(diff: &DiffReport, width: u32) -> String {
+    let svg_w = width.max(760) as f64;
+    let pad = 20.0;
+    let inner_w = svg_w - pad * 2.0;
+
+    let visible_nodes: Vec<_> = diff.node_diffs.iter().take(8).collect();
+    let header_h = 62.0;
+    let kpi_h = 64.0;
+    let total_bar_h = 64.0;
+    let node_section_head_h = 26.0;
+    let row_h = 34.0;
+    let row_gap = 6.0;
+    let nodes_h = (visible_nodes.len().max(1) as f64) * (row_h + row_gap);
+    let footer_h = 28.0;
+    let svg_h =
+        header_h + kpi_h + total_bar_h + node_section_head_h + nodes_h + footer_h + pad + 8.0;
+
+    let mut out = String::new();
+    out.push_str(&format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_w:.0} {svg_h:.0}" width="100%" role="img" aria-label="planpeek SQL EXPLAIN Plan Diff">"##
+    ));
+    out.push('\n');
+    out.push_str(
+        r##"<style>
+  .diff-bg { fill: #0d1117; }
+  .diff-card { fill: #161b22; stroke: #30363d; stroke-width: 1; }
+  .diff-track { fill: #1f2630; }
+  .diff-title { fill: #e6edf3; font: 600 15px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .diff-subtitle { fill: #8b949e; font: 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .diff-kpi-label { fill: #8b949e; font: 600 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; text-transform: uppercase; }
+  .diff-kpi-val { fill: #e6edf3; font: 700 15px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .diff-node-label { fill: #e6edf3; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .diff-node-meta { fill: #8b949e; font: 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .diff-good { fill: #4ecdc4; }
+  .diff-bad { fill: #ff6b6b; }
+  .diff-warn { fill: #f7b267; }
+  .diff-muted { fill: #6e7681; }
+</style>
+"##,
+    );
+
+    out.push_str(&format!(
+        r##"<rect class="diff-bg" fill="#0d1117" x="0" y="0" width="{svg_w:.0}" height="{svg_h:.0}" rx="8" />"##
+    ));
+    out.push('\n');
+
+    out.push_str(&format!(
+        r##"<text class="diff-title" fill="#e6edf3" x="{pad}" y="28">planpeek Plan Diff — {}</text>"##,
+        escape_xml(&diff.summary)
+    ));
+    out.push('\n');
+    out.push_str(&format!(
+        r##"<text class="diff-subtitle" fill="#8b949e" x="{pad}" y="47">Cost: {:.1} -&gt; {:.1} · Shared Read: {} -&gt; {} · Max Row Skew: {:.1}x -&gt; {:.1}x</text>"##,
+        diff.before_cost,
+        diff.after_cost,
+        diff.before_shared_read,
+        diff.after_shared_read,
+        diff.before_max_misestimate,
+        diff.after_max_misestimate
+    ));
+    out.push('\n');
+
+    // 4 KPI Cards
+    let card_gap = 10.0;
+    let card_w = (inner_w - card_gap * 3.0) / 4.0;
+    let kpi_y = header_h;
+    let delta_color = if diff.regression_detected {
+        "#ff6b6b"
+    } else if diff.delta_ms < -0.01 {
+        "#4ecdc4"
+    } else {
+        "#e6edf3"
+    };
+    let delta_str = if diff.delta_ms < -0.01 && diff.before_ms > 0.001 {
+        let speedup = diff.before_ms / diff.after_ms.max(0.001);
+        format!("{:.1}% ({:.1}x)", diff.delta_pct, speedup)
+    } else {
+        format!("{:+.1}%", diff.delta_pct)
+    };
+    let read_delta = diff.after_shared_read as i64 - diff.before_shared_read as i64;
+    let read_color = if read_delta < 0 {
+        "#4ecdc4"
+    } else if read_delta > 0 {
+        "#ff6b6b"
+    } else {
+        "#e6edf3"
+    };
+
+    let kpis = [
+        ("BEFORE", format!("{:.2} ms", diff.before_ms), "#f7b267"),
+        ("AFTER", format!("{:.2} ms", diff.after_ms), "#4ecdc4"),
+        ("DELTA / SPEEDUP", delta_str, delta_color),
+        ("SHARED READ DELTA", format!("{:+}", read_delta), read_color),
+    ];
+
+    for (idx, (label, val, color)) in kpis.iter().enumerate() {
+        let cx = pad + (idx as f64) * (card_w + card_gap);
+        out.push_str(&format!(
+            r##"<rect class="diff-card" fill="#161b22" stroke="#30363d" x="{cx:.1}" y="{kpi_y:.1}" width="{card_w:.1}" height="54" rx="6" />"##
+        ));
+        out.push_str(&format!(
+            r##"<text class="diff-kpi-label" fill="#8b949e" x="{:.1}" y="{:.1}">{}</text>"##,
+            cx + 12.0,
+            kpi_y + 20.0,
+            escape_xml(label)
+        ));
+        out.push_str(&format!(
+            r##"<text class="diff-kpi-val" fill="{color}" x="{:.1}" y="{:.1}">{}</text>"##,
+            cx + 12.0,
+            kpi_y + 42.0,
+            escape_xml(val)
+        ));
+        out.push('\n');
+    }
+
+    // Overall Before vs After Comparison Bars
+    let tot_y = kpi_y + kpi_h + 4.0;
+    let label_col_w = 150.0;
+    let bar_max_w = inner_w - label_col_w - 110.0;
+    let tot_max = diff.before_ms.max(diff.after_ms).max(0.001);
+    let bw = ((diff.before_ms / tot_max) * bar_max_w).max(4.0);
+    let aw = ((diff.after_ms / tot_max) * bar_max_w).max(4.0);
+    let after_fill = if diff.regression_detected {
+        "#ff6b6b"
+    } else {
+        "#4ecdc4"
+    };
+
+    out.push_str(&format!(
+        r##"<text class="diff-node-label" fill="#e6edf3" x="{pad:.1}" y="{:.1}">Total Before</text>"##,
+        tot_y + 13.0
+    ));
+    out.push_str(&format!(
+        r##"<rect class="diff-track" fill="#1f2630" x="{:.1}" y="{tot_y:.1}" width="{bar_max_w:.1}" height="16" rx="3" />"##,
+        pad + label_col_w
+    ));
+    out.push_str(&format!(
+        r##"<rect fill="#f7b267" x="{:.1}" y="{tot_y:.1}" width="{bw:.1}" height="16" rx="3" />"##,
+        pad + label_col_w
+    ));
+    out.push_str(&format!(
+        r##"<text class="diff-node-meta" fill="#8b949e" x="{:.1}" y="{:.1}">{:.2} ms</text>"##,
+        pad + label_col_w + bar_max_w + 10.0,
+        tot_y + 12.0,
+        diff.before_ms
+    ));
+    out.push('\n');
+
+    let tot_y2 = tot_y + 24.0;
+    out.push_str(&format!(
+        r##"<text class="diff-node-label" fill="#e6edf3" x="{pad:.1}" y="{:.1}">Total After</text>"##,
+        tot_y2 + 13.0
+    ));
+    out.push_str(&format!(
+        r##"<rect class="diff-track" fill="#1f2630" x="{:.1}" y="{tot_y2:.1}" width="{bar_max_w:.1}" height="16" rx="3" />"##,
+        pad + label_col_w
+    ));
+    out.push_str(&format!(
+        r##"<rect fill="{after_fill}" x="{:.1}" y="{tot_y2:.1}" width="{aw:.1}" height="16" rx="3" />"##,
+        pad + label_col_w
+    ));
+    out.push_str(&format!(
+        r##"<text class="diff-node-meta" fill="{after_fill}" x="{:.1}" y="{:.1}">{:.2} ms ({:+.1}%)</text>"##,
+        pad + label_col_w + bar_max_w + 10.0,
+        tot_y2 + 12.0,
+        diff.after_ms,
+        diff.delta_pct
+    ));
+    out.push('\n');
+
+    // Operator Node Delta Rows
+    let sec_y = tot_y + total_bar_h;
+    out.push_str(&format!(
+        r##"<text class="diff-kpi-label" fill="#8b949e" x="{pad:.1}" y="{:.1}">TOP CHANGED PLAN OPERATORS (BEFORE VS AFTER SELF TIME)</text>"##,
+        sec_y + 14.0
+    ));
+    out.push('\n');
+
+    let node_max = visible_nodes
+        .iter()
+        .map(|n| n.before_ms.unwrap_or(0.0).max(n.after_ms.unwrap_or(0.0)))
+        .fold(0.001_f64, f64::max);
+    let node_label_w = 270.0;
+    let node_val_w = 195.0;
+    let node_bar_w = (inner_w - node_label_w - node_val_w).max(120.0);
+
+    for (idx, n) in visible_nodes.iter().enumerate() {
+        let ry = sec_y + node_section_head_h + (idx as f64) * (row_h + row_gap);
+        let status_color = match n.status.as_str() {
+            "improved" | "removed" => "#4ecdc4",
+            "regressed" => "#ff6b6b",
+            "added" => {
+                if diff.regression_detected {
+                    "#ff6b6b"
+                } else {
+                    "#7dd3fc"
+                }
+            }
+            _ => "#8b949e",
+        };
+        let b_ms = n.before_ms.unwrap_or(0.0);
+        let a_ms = n.after_ms.unwrap_or(0.0);
+        let b_bar = if n.before_ms.is_some() {
+            ((b_ms / node_max) * node_bar_w).max(3.0)
+        } else {
+            0.0
+        };
+        let a_bar = if n.after_ms.is_some() {
+            ((a_ms / node_max) * node_bar_w).max(3.0)
+        } else {
+            0.0
+        };
+        let label_text = clip_text(
+            &format!("[{}] {}", n.status.to_ascii_uppercase(), n.label),
+            35,
+        );
+        let b_txt = n
+            .before_ms
+            .map(|v| format!("{v:.2}"))
+            .unwrap_or_else(|| "-".to_string());
+        let a_txt = n
+            .after_ms
+            .map(|v| format!("{v:.2}"))
+            .unwrap_or_else(|| "-".to_string());
+        let val_txt = format!("{b_txt} -> {a_txt} ms ({:+.2})", n.delta_ms);
+
+        out.push_str(&format!(
+            r##"<g><title>{}: before {} ms, after {} ms, delta {:+.2} ms</title>"##,
+            escape_xml(&n.label),
+            escape_xml(&b_txt),
+            escape_xml(&a_txt),
+            n.delta_ms
+        ));
+        out.push_str(&format!(
+            r##"<rect class="diff-card" fill="#161b22" stroke="#30363d" x="{pad:.1}" y="{ry:.1}" width="{inner_w:.1}" height="{row_h:.1}" rx="4" />"##
+        ));
+        out.push_str(&format!(
+            r##"<text class="diff-node-label" fill="{status_color}" x="{:.1}" y="{:.1}">{}</text>"##,
+            pad + 10.0,
+            ry + 21.0,
+            escape_xml(&label_text)
+        ));
+
+        let bx = pad + node_label_w;
+        out.push_str(&format!(
+            r##"<rect class="diff-track" fill="#1f2630" x="{bx:.1}" y="{:.1}" width="{node_bar_w:.1}" height="9" rx="2" />"##,
+            ry + 6.0
+        ));
+        if b_bar > 0.0 {
+            out.push_str(&format!(
+                r##"<rect fill="#f7b267" x="{bx:.1}" y="{:.1}" width="{b_bar:.1}" height="9" rx="2" />"##,
+                ry + 6.0
+            ));
+        }
+        out.push_str(&format!(
+            r##"<rect class="diff-track" fill="#1f2630" x="{bx:.1}" y="{:.1}" width="{node_bar_w:.1}" height="9" rx="2" />"##,
+            ry + 19.0
+        ));
+        if a_bar > 0.0 {
+            out.push_str(&format!(
+                r##"<rect fill="{status_color}" x="{bx:.1}" y="{:.1}" width="{a_bar:.1}" height="9" rx="2" />"##,
+                ry + 19.0
+            ));
+        }
+
+        out.push_str(&format!(
+            r##"<text class="diff-node-meta" fill="{status_color}" x="{:.1}" y="{:.1}">{}</text></g>"##,
+            bx + node_bar_w + 12.0,
+            ry + 21.0,
+            escape_xml(&val_txt)
+        ));
+        out.push('\n');
+    }
+
+    let footer_y = svg_h - 10.0;
+    out.push_str(&format!(
+        r##"<text class="diff-subtitle" fill="#8b949e" x="{pad:.1}" y="{footer_y:.1}">Color key: Amber = Before baseline · Teal = Improved / removed bottleneck · Red = Regressed / added cost</text>"##
+    ));
+    out.push_str("\n</svg>\n");
+    out
+}
+
 fn collect_rects(
     node: &PlanNode,
     depth: usize,
@@ -226,7 +508,7 @@ fn escape_xml(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::analyze_str;
+    use crate::{analyze_str, diff_strs};
 
     #[test]
     fn renders_valid_svg_flamegraph() {
@@ -235,6 +517,19 @@ mod tests {
         let svg = render_flamegraph_svg(&report, 1000);
         assert!(svg.starts_with("<svg "));
         assert!(svg.contains("Seq Scan on orders"));
+        assert!(svg.contains("</svg>"));
+    }
+
+    #[test]
+    fn renders_valid_diff_svg() {
+        let before = r#"[{"Plan":{"Node Type":"Seq Scan","Relation Name":"orders","Startup Cost":0,"Total Cost":500,"Plan Rows":10,"Actual Total Time":120.5,"Actual Rows":100000,"Actual Loops":1},"Execution Time":121.0}]"#;
+        let after = r#"[{"Plan":{"Node Type":"Index Scan","Index Name":"idx_orders","Relation Name":"orders","Startup Cost":0.4,"Total Cost":12,"Plan Rows":100,"Actual Total Time":1.2,"Actual Rows":100,"Actual Loops":1},"Execution Time":1.3}]"#;
+        let diff = diff_strs(before, after, 10.0, 10.0).unwrap();
+        let svg = render_diff_svg(&diff, 1100);
+        assert!(svg.starts_with("<svg "));
+        assert!(svg.contains("planpeek Plan Diff"));
+        assert!(svg.contains("Seq Scan on orders"));
+        assert!(svg.contains("Index Scan on orders"));
         assert!(svg.contains("</svg>"));
     }
 }

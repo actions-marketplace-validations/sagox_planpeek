@@ -1,4 +1,4 @@
-use crate::advisor::suggest_indexes;
+use crate::advisor::{collect_advisor_diagnostics, suggest_indexes};
 use crate::model::{AnalysisReport, Diagnostic, NodeMetric, ParsedPlan, PlanNode, Severity};
 
 pub fn analyze_parsed(mut parsed: ParsedPlan, misestimate_threshold: f64) -> AnalysisReport {
@@ -262,46 +262,8 @@ fn collect_stats(
         }
     }
 
-    // 3. External disk sort spill
-    if node.sort_space_type.as_deref() == Some("Disk") || self_temp > 0 {
-        diagnostics.push(Diagnostic {
-            node_id: node.id,
-            severity: Severity::Critical,
-            kind: "disk-spill".to_string(),
-            title: format!("Sort/hash spilled to disk at {}", node.label()),
-            detail: format!(
-                "Sort Method: {} ({} kB, {} temp blocks written). Spilling to disk adds major I/O latency.",
-                node.sort_method.as_deref().unwrap_or("external"),
-                node.sort_space_used_kb.unwrap_or(self_temp * 8),
-                self_temp
-            ),
-            suggestion: Some("Add a covering index matching the ORDER BY key or increase `work_mem` for this session/query.".to_string()),
-            impact_ms: node.self_ms,
-        });
-    }
-
-    // 4. Nested loop inner scan blowup
-    if node.node_type == "Nested Loop" && node.children.len() >= 2 {
-        let inner = &node.children[1];
-        if inner.actual_loops >= 500.0 && inner.inclusive_ms >= 20.0 {
-            diagnostics.push(Diagnostic {
-                node_id: node.id,
-                severity: Severity::Warning,
-                kind: "nested-loop-blowup".to_string(),
-                title: format!(
-                    "Nested Loop executed inner node {:.0} times ({:.1} ms)",
-                    inner.actual_loops, inner.inclusive_ms
-                ),
-                detail: format!(
-                    "Inner child `{}` ran {:.0} loops. Row misestimates on the outer side often trick Postgres into Nested Loop instead of Hash Join.",
-                    inner.label(),
-                    inner.actual_loops
-                ),
-                suggestion: Some("Verify outer-side row estimates (`ANALYZE`) and ensure an index exists on the inner join key.".to_string()),
-                impact_ms: inner.inclusive_ms,
-            });
-        }
-    }
+    // 3 & 4. Extended advisor diagnostics (non-sargable filters, Nested Loop >= 100, Sort/Hash spills)
+    collect_advisor_diagnostics(node, self_pct, self_temp, diagnostics);
 
     // 5. Heavy shared buffer reads (cold cache / I/O bound)
     if self_read >= 1_000 && self_read > self_hit {

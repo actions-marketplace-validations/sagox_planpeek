@@ -100,6 +100,8 @@ fn parse_node(
         sort_space_used_kb: val.get_u64("Sort Space Used"),
         strategy: val.get_str("Strategy").map(|s| s.to_string()),
         join_type: val.get_str("Join Type").map(|s| s.to_string()),
+        hash_batches: val.get_u64("Hash Batches"),
+        peak_memory_kb: val.get_u64("Peak Memory Usage"),
         parallel_aware: val
             .get("Parallel Aware")
             .and_then(|v| match v {
