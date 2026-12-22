@@ -5,13 +5,15 @@ pub mod flame;
 pub mod json;
 pub mod model;
 pub mod parser;
+pub mod scanner;
 pub mod share;
 
 pub use analyzer::analyze_parsed;
 pub use diff::diff_reports;
-pub use flame::render_flamegraph_svg;
+pub use flame::{render_diff_svg, render_flamegraph_svg};
 pub use model::{AnalysisReport, DiffReport};
 pub use parser::parse_plan;
+pub use scanner::{scan_path, scan_sql_str, ScanIssue, ScanReport};
 
 pub fn analyze_str(input: &str, misestimate_threshold: f64) -> Result<AnalysisReport, String> {
     let parsed = parse_plan(input)?;

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 432" width="100%" role="img" aria-label="planpeek SQL EXPLAIN Plan Diff">
+<style>
+  .diff-bg { fill: #0d1117; }
+  .diff-card { fill: #161b22; stroke: #30363d; stroke-width: 1; }
+  .diff-track { fill: #1f2630; }
+  .diff-title { fill: #e6edf3; font: 600 15px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .diff-subtitle { fill: #8b949e; font: 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .diff-kpi-label { fill: #8b949e; font: 600 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; text-transform: uppercase; }
+  .diff-kpi-val { fill: #e6edf3; font: 700 15px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .diff-node-label { fill: #e6edf3; font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .diff-node-meta { fill: #8b949e; font: 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .diff-good { fill: #4ecdc4; }
+  .diff-bad { fill: #ff6b6b; }
+  .diff-warn { fill: #f7b267; }
+  .diff-muted { fill: #6e7681; }
+</style>
+<rect class="diff-bg" fill="#0d1117" x="0" y="0" width="1200" height="432" rx="8" />
+<text class="diff-title" fill="#e6edf3" x="20" y="28">planpeek Plan Diff — Improved: 1842.65 ms -&gt; 3.45 ms (-99.8%, 534.1x faster)</text>
+<text class="diff-subtitle" fill="#8b949e" x="20" y="47">Cost: 48210.6 -&gt; 42.2 · Shared Read: 18450 -&gt; 0 · Max Row Skew: 142000.0x -&gt; 1.0x</text>
+<rect class="diff-card" fill="#161b22" stroke="#30363d" x="20.0" y="62.0" width="282.5" height="54" rx="6" /><text class="diff-kpi-label" fill="#8b949e" x="32.0" y="82.0">BEFORE</text><text class="diff-kpi-val" fill="#f7b267" x="32.0" y="104.0">1842.65 ms</text>
+<rect class="diff-card" fill="#161b22" stroke="#30363d" x="312.5" y="62.0" width="282.5" height="54" rx="6" /><text class="diff-kpi-label" fill="#8b949e" x="324.5" y="82.0">AFTER</text><text class="diff-kpi-val" fill="#4ecdc4" x="324.5" y="104.0">3.45 ms</text>
+<rect class="diff-card" fill="#161b22" stroke="#30363d" x="605.0" y="62.0" width="282.5" height="54" rx="6" /><text class="diff-kpi-label" fill="#8b949e" x="617.0" y="82.0">DELTA / SPEEDUP</text><text class="diff-kpi-val" fill="#4ecdc4" x="617.0" y="104.0">-99.8% (534.1x)</text>
+<rect class="diff-card" fill="#161b22" stroke="#30363d" x="897.5" y="62.0" width="282.5" height="54" rx="6" /><text class="diff-kpi-label" fill="#8b949e" x="909.5" y="82.0">SHARED READ DELTA</text><text class="diff-kpi-val" fill="#4ecdc4" x="909.5" y="104.0">-18450</text>
+<text class="diff-node-label" fill="#e6edf3" x="20.0" y="143.0">Total Before</text><rect class="diff-track" fill="#1f2630" x="170.0" y="130.0" width="900.0" height="16" rx="3" /><rect fill="#f7b267" x="170.0" y="130.0" width="900.0" height="16" rx="3" /><text class="diff-node-meta" fill="#8b949e" x="1080.0" y="142.0">1842.65 ms</text>
+<text class="diff-node-label" fill="#e6edf3" x="20.0" y="167.0">Total After</text><rect class="diff-track" fill="#1f2630" x="170.0" y="154.0" width="900.0" height="16" rx="3" /><rect fill="#4ecdc4" x="170.0" y="154.0" width="4.0" height="16" rx="3" /><text class="diff-node-meta" fill="#4ecdc4" x="1080.0" y="166.0">3.45 ms (-99.8%)</text>
+<text class="diff-kpi-label" fill="#8b949e" x="20.0" y="208.0">TOP CHANGED PLAN OPERATORS (BEFORE VS AFTER SELF TIME)</text>
+<g><title>Seq Scan on orders: before 1590.42 ms, after - ms, delta -1590.42 ms</title><rect class="diff-card" fill="#161b22" stroke="#30363d" x="20.0" y="220.0" width="1160.0" height="34.0" rx="4" /><text class="diff-node-label" fill="#4ecdc4" x="30.0" y="241.0">[REMOVED] Seq Scan on orders</text><rect class="diff-track" fill="#1f2630" x="290.0" y="226.0" width="695.0" height="9" rx="2" /><rect fill="#f7b267" x="290.0" y="226.0" width="695.0" height="9" rx="2" /><rect class="diff-track" fill="#1f2630" x="290.0" y="239.0" width="695.0" height="9" rx="2" /><text class="diff-node-meta" fill="#4ecdc4" x="997.0" y="241.0">1590.42 -&gt; - ms (-1590.42)</text></g>
+<g><title>Sort: before 251.49 ms, after - ms, delta -251.49 ms</title><rect class="diff-card" fill="#161b22" stroke="#30363d" x="20.0" y="260.0" width="1160.0" height="34.0" rx="4" /><text class="diff-node-label" fill="#4ecdc4" x="30.0" y="281.0">[REMOVED] Sort</text><rect class="diff-track" fill="#1f2630" x="290.0" y="266.0" width="695.0" height="9" rx="2" /><rect fill="#f7b267" x="290.0" y="266.0" width="109.9" height="9" rx="2" /><rect class="diff-track" fill="#1f2630" x="290.0" y="279.0" width="695.0" height="9" rx="2" /><text class="diff-node-meta" fill="#4ecdc4" x="997.0" y="281.0">251.49 -&gt; - ms (-251.49)</text></g>
+<g><title>Index Scan on orders (idx_orders_org_id_status_created_at): before - ms, after 3.38 ms, delta +3.38 ms</title><rect class="diff-card" fill="#161b22" stroke="#30363d" x="20.0" y="300.0" width="1160.0" height="34.0" rx="4" /><text class="diff-node-label" fill="#7dd3fc" x="30.0" y="321.0">[ADDED] Index Scan on orders (idx_…</text><rect class="diff-track" fill="#1f2630" x="290.0" y="306.0" width="695.0" height="9" rx="2" /><rect class="diff-track" fill="#1f2630" x="290.0" y="319.0" width="695.0" height="9" rx="2" /><rect fill="#7dd3fc" x="290.0" y="319.0" width="3.0" height="9" rx="2" /><text class="diff-node-meta" fill="#7dd3fc" x="997.0" y="321.0">- -&gt; 3.38 ms (+3.38)</text></g>
+<g><title>Limit: before 0.28 ms, after 0.04 ms, delta -0.24 ms</title><rect class="diff-card" fill="#161b22" stroke="#30363d" x="20.0" y="340.0" width="1160.0" height="34.0" rx="4" /><text class="diff-node-label" fill="#4ecdc4" x="30.0" y="361.0">[IMPROVED] Limit</text><rect class="diff-track" fill="#1f2630" x="290.0" y="346.0" width="695.0" height="9" rx="2" /><rect fill="#f7b267" x="290.0" y="346.0" width="3.0" height="9" rx="2" /><rect class="diff-track" fill="#1f2630" x="290.0" y="359.0" width="695.0" height="9" rx="2" /><rect fill="#4ecdc4" x="290.0" y="359.0" width="3.0" height="9" rx="2" /><text class="diff-node-meta" fill="#4ecdc4" x="997.0" y="361.0">0.28 -&gt; 0.04 ms (-0.24)</text></g>
+<text class="diff-subtitle" fill="#8b949e" x="20.0" y="422.0">Color key: Amber = Before baseline · Teal = Improved / removed bottleneck · Red = Regressed / added cost</text>
+</svg>

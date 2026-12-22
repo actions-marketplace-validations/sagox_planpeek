@@ -1,4 +1,4 @@
-use crate::advisor::suggest_indexes;
+use crate::advisor::{collect_advisor_diagnostics, suggest_indexes};
 use crate::model::{AnalysisReport, Diagnostic, NodeMetric, ParsedPlan, PlanNode, Severity};
 
 pub fn analyze_parsed(mut parsed: ParsedPlan, misestimate_threshold: f64) -> AnalysisReport {
@@ -39,6 +39,7 @@ pub fn analyze_parsed(mut parsed: ParsedPlan, misestimate_threshold: f64) -> Ana
         has_actual,
         root_weight,
         misestimate_threshold,
+        None,
         &mut hotspots,
         &mut diagnostics,
         &mut max_misestimate_ratio,
@@ -127,6 +128,7 @@ fn collect_stats(
     has_actual: bool,
     root_weight: f64,
     misestimate_threshold: f64,
+    limit_cap: Option<f64>,
     hotspots: &mut Vec<NodeMetric>,
     diagnostics: &mut Vec<Diagnostic>,
     max_misestimate_ratio: &mut f64,
@@ -150,7 +152,8 @@ fn collect_stats(
         node.temp_written
     };
 
-    let misestimate = node.misestimate_ratio().map(|(r, _)| r);
+    let effective_misestimate = node.effective_misestimate_ratio(limit_cap);
+    let misestimate = effective_misestimate.map(|(r, _)| r);
     if let Some(r) = misestimate {
         if r > *max_misestimate_ratio {
             *max_misestimate_ratio = r;
@@ -180,7 +183,7 @@ fn collect_stats(
     });
 
     // 1. Row-estimate skew diagnostic
-    if let Some((ratio, is_over)) = node.misestimate_ratio() {
+    if let Some((ratio, is_over)) = effective_misestimate {
         if ratio >= misestimate_threshold {
             let direction = if is_over {
                 "over-estimated"
@@ -262,46 +265,8 @@ fn collect_stats(
         }
     }
 
-    // 3. External disk sort spill
-    if node.sort_space_type.as_deref() == Some("Disk") || self_temp > 0 {
-        diagnostics.push(Diagnostic {
-            node_id: node.id,
-            severity: Severity::Critical,
-            kind: "disk-spill".to_string(),
-            title: format!("Sort/hash spilled to disk at {}", node.label()),
-            detail: format!(
-                "Sort Method: {} ({} kB, {} temp blocks written). Spilling to disk adds major I/O latency.",
-                node.sort_method.as_deref().unwrap_or("external"),
-                node.sort_space_used_kb.unwrap_or(self_temp * 8),
-                self_temp
-            ),
-            suggestion: Some("Add a covering index matching the ORDER BY key or increase `work_mem` for this session/query.".to_string()),
-            impact_ms: node.self_ms,
-        });
-    }
-
-    // 4. Nested loop inner scan blowup
-    if node.node_type == "Nested Loop" && node.children.len() >= 2 {
-        let inner = &node.children[1];
-        if inner.actual_loops >= 500.0 && inner.inclusive_ms >= 20.0 {
-            diagnostics.push(Diagnostic {
-                node_id: node.id,
-                severity: Severity::Warning,
-                kind: "nested-loop-blowup".to_string(),
-                title: format!(
-                    "Nested Loop executed inner node {:.0} times ({:.1} ms)",
-                    inner.actual_loops, inner.inclusive_ms
-                ),
-                detail: format!(
-                    "Inner child `{}` ran {:.0} loops. Row misestimates on the outer side often trick Postgres into Nested Loop instead of Hash Join.",
-                    inner.label(),
-                    inner.actual_loops
-                ),
-                suggestion: Some("Verify outer-side row estimates (`ANALYZE`) and ensure an index exists on the inner join key.".to_string()),
-                impact_ms: inner.inclusive_ms,
-            });
-        }
-    }
+    // 3 & 4. Extended advisor diagnostics (non-sargable filters, Nested Loop >= 100, Sort/Hash spills)
+    collect_advisor_diagnostics(node, self_pct, self_temp, diagnostics);
 
     // 5. Heavy shared buffer reads (cold cache / I/O bound)
     if self_read >= 1_000 && self_read > self_hit {
@@ -325,6 +290,7 @@ fn collect_stats(
         });
     }
 
+    let child_cap = node.child_limit_cap(limit_cap);
     for child in &node.children {
         collect_stats(
             child,
@@ -332,9 +298,57 @@ fn collect_stats(
             has_actual,
             root_weight,
             misestimate_threshold,
+            child_cap,
             hotspots,
             diagnostics,
             max_misestimate_ratio,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::analyze_str;
+
+    #[test]
+    fn limit_capped_index_scan_is_not_flagged_as_row_misestimate() {
+        let after = include_str!("../../../fixtures/pg_after.json");
+        let after_rep = analyze_str(after, 10.0).unwrap();
+        assert!(
+            after_rep.max_misestimate_ratio < 5.0,
+            "expected max_misestimate_ratio < 5.0 for Limit-capped pg_after.json, got {}",
+            after_rep.max_misestimate_ratio
+        );
+        assert!(
+            !after_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.kind == "row-misestimate"),
+            "expected zero row-misestimate diagnostics on pg_after.json, got {:?}",
+            after_rep.diagnostics
+        );
+
+        let before = include_str!("../../../fixtures/pg_before.json");
+        let before_rep = analyze_str(before, 10.0).unwrap();
+        assert!(
+            before_rep.max_misestimate_ratio >= 142_000.0,
+            "expected pg_before.json to still catch 142000x under-estimate on Seq Scan, got {}",
+            before_rep.max_misestimate_ratio
+        );
+        assert!(
+            before_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.kind == "row-misestimate" && d.title.contains("Seq Scan")),
+            "expected row-misestimate diagnostic on Seq Scan in pg_before.json"
+        );
+        assert!(
+            !before_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.kind == "row-misestimate" && d.title.contains("Sort")),
+            "expected Sort under Limit in pg_before.json not to be flagged as row-misestimate, got {:?}",
+            before_rep.diagnostics
         );
     }
 }

@@ -142,6 +142,7 @@
   const elDiags = document.getElementById("diagnostics-list");
   const elIndexes = document.getElementById("index-list");
   const elFlamePanel = document.getElementById("flame-panel");
+  const elFlameTitle = document.getElementById("flame-panel-title");
 
   const encoder = new TextEncoder();
   const decoder = new TextDecoder("utf-8");
@@ -184,6 +185,17 @@
     }
   }
 
+  function mountSvgClean(svgText) {
+    clearEl(elFlame);
+    lastSvg = svgText;
+    const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+    if (doc.documentElement && doc.documentElement.nodeName === "svg") {
+      // Standalone SVG keeps <style> in lastSvg; inline DOM copy uses web/style.css under strict style-src 'self'
+      doc.documentElement.querySelectorAll("style").forEach((el) => el.remove());
+      elFlame.appendChild(document.importNode(doc.documentElement, true));
+    }
+  }
+
   function addStat(label, value) {
     const card = document.createElement("div");
     card.className = "stat";
@@ -215,6 +227,7 @@
 
   function renderAnalysis(text) {
     elFlamePanel.classList.remove("hidden");
+    if (elFlameTitle) elFlameTitle.textContent = "Execution Flamegraph";
     clearEl(elSummary);
     clearEl(elDiags);
     clearEl(elIndexes);
@@ -244,15 +257,10 @@
     const frc = wasm.render_flamegraph(fbuf.ptr, fbuf.len, 1140);
     const svgOut = readResult();
     wasm.dealloc(fbuf.ptr, fbuf.len);
-    clearEl(elFlame);
     if (frc === 0) {
-      lastSvg = svgOut;
-      const doc = new DOMParser().parseFromString(svgOut, "image/svg+xml");
-      if (doc.documentElement && doc.documentElement.nodeName === "svg") {
-        // Standalone SVG keeps <style> in lastSvg; inline DOM copy uses web/style.css under strict style-src 'self'
-        doc.documentElement.querySelectorAll("style").forEach((el) => el.remove());
-        elFlame.appendChild(document.importNode(doc.documentElement, true));
-      }
+      mountSvgClean(svgOut);
+    } else {
+      clearEl(elFlame);
     }
 
     if (rep.diagnostics.length === 0) {
@@ -290,7 +298,6 @@
   }
 
   function renderDiff(beforeText, afterText) {
-    elFlamePanel.classList.add("hidden");
     clearEl(elSummary);
     clearEl(elDiags);
     clearEl(elIndexes);
@@ -304,9 +311,28 @@
     wasm.dealloc(b.ptr, b.len);
 
     if (rc !== 0) {
+      elFlamePanel.classList.add("hidden");
       addStat("Diff Status", "Error");
       addCard(elDiags, "Could not diff plans", out, "warning");
       return;
+    }
+
+    if (typeof wasm.render_diff_svg === "function") {
+      elFlamePanel.classList.remove("hidden");
+      if (elFlameTitle) elFlameTitle.textContent = "Before / After Visual Diff";
+      const da = writeUtf8(beforeText);
+      const db = writeUtf8(afterText);
+      const drc = wasm.render_diff_svg(da.ptr, da.len, db.ptr, db.len, 1140);
+      const svgOut = readResult();
+      wasm.dealloc(da.ptr, da.len);
+      wasm.dealloc(db.ptr, db.len);
+      if (drc === 0) {
+        mountSvgClean(svgOut);
+      } else {
+        clearEl(elFlame);
+      }
+    } else {
+      elFlamePanel.classList.add("hidden");
     }
 
     const d = JSON.parse(out);
@@ -386,7 +412,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "planpeek-flamegraph.svg";
+    a.download = currentMode === "diff" ? "planpeek-diff.svg" : "planpeek-flamegraph.svg";
     a.click();
     URL.revokeObjectURL(url);
   });

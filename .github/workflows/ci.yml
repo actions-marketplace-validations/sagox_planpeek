@@ -38,11 +38,13 @@ jobs:
           echo "WASM size: ${WASM_SIZE} bytes"
           test "$WASM_SIZE" -lt 524288
 
-      - name: Smoke test CLI, Marketplace action.yml & playground JS
+      - name: Smoke test CLI, WASM exports, Marketplace action.yml & playground JS
         run: |
           node --check web/app.js
           python3 -c 'import re; txt=open("action.yml").read(); d=re.search(r"^description:\s*\"([^\"]+)\"", txt, re.M).group(1); assert len(d) < 125, f"action.yml description too long: {len(d)}"; print("action.yml description len:", len(d))'
+          node -e 'const fs=require("fs"); WebAssembly.instantiate(fs.readFileSync("target/wasm32-unknown-unknown/release/planpeek_wasm.wasm"), {}).then(({instance})=>{ for (const k of ["alloc","dealloc","result_ptr","result_len","analyze_plan","diff_plans","render_flamegraph","render_diff_svg"]) { if (typeof instance.exports[k] !== "function") throw new Error("missing wasm export "+k); } console.log("WASM exports verified"); })'
           ./target/release/planpeek analyze fixtures/pg_before.json --format json | grep -q 'CREATE INDEX CONCURRENTLY'
-          ./target/release/planpeek diff fixtures/pg_before.json fixtures/pg_after.json
+          ./target/release/planpeek diff fixtures/pg_before.json fixtures/pg_after.json --format svg | grep -q 'planpeek Plan Diff'
           ./target/release/planpeek check fixtures/pg_after.json --max-ms 10 --no-seq-scan-over 100
           ./target/release/planpeek flame fixtures/pg_before.json | grep -q '<svg'
+          ./target/release/planpeek scan fixtures/migrations/ --format json | grep -q 'blocking-create-index'

@@ -1,11 +1,25 @@
-name: "planpeek SQL Plan Diff & Check"
-description: "Diff or gate CI SQL EXPLAIN snapshots, detect regressions, and link to a zero-upload WASM flamegraph."
+name: "planpeek SQL Auditor, Diff & Check"
+description: "Audit SQL migrations, diff EXPLAIN plans, gate CI regressions, and link to a zero-upload WASM flamegraph."
 author: "sagox"
 branding:
   icon: "activity"
   color: "orange"
 
 inputs:
+  scan-path:
+    description: "Directory or file path of *.sql, *.prisma, and migrations to audit offline (scan mode)"
+    required: false
+  scan-strict:
+    description: "Fail the step if scan mode detects any issue ('true' or 'false')"
+    required: false
+    default: "false"
+  scan-fail-on-warn:
+    description: "Fail the step if scan mode detects warnings or critical issues ('true' or 'false')"
+    required: false
+    default: "false"
+  scan-max-issues:
+    description: "Optional max issues allowed in scan mode before failing with exit 2"
+    required: false
   plan-path:
     description: "Path to EXPLAIN plan snapshot (JSON or text) exported by your seeded test/benchmark job"
     required: false
@@ -31,7 +45,7 @@ inputs:
   version:
     description: "planpeek release tag to run (or 'latest')"
     required: false
-    default: "v0.1.1"
+    default: "v0.2.1"
   comment-pr:
     description: "Post or update a summary comment when running on pull_request with GITHUB_TOKEN"
     required: false
@@ -95,7 +109,13 @@ runs:
         OUT_MD="$(mktemp)"
         RC=0
 
-        if [ -n "${{ inputs.before-path }}" ] && [ -n "${{ inputs.after-path }}" ]; then
+        if [ -n "${{ inputs.scan-path }}" ]; then
+          ARGS=("scan" "${{ inputs.scan-path }}" "--format" "markdown")
+          [ "${{ inputs.scan-strict }}" = "true" ] && ARGS+=("--strict")
+          [ "${{ inputs.scan-fail-on-warn }}" = "true" ] && ARGS+=("--fail-on-warn")
+          [ -n "${{ inputs.scan-max-issues }}" ] && ARGS+=("--max-issues" "${{ inputs.scan-max-issues }}")
+          planpeek "${ARGS[@]}" > "$OUT_MD" || RC=$?
+        elif [ -n "${{ inputs.before-path }}" ] && [ -n "${{ inputs.after-path }}" ]; then
           planpeek diff "${{ inputs.before-path }}" "${{ inputs.after-path }}" \
             --format markdown \
             --fail-on-regression "${{ inputs.fail-on-regression }}" \
@@ -107,7 +127,7 @@ runs:
           [ -n "${{ inputs.no-seq-scan-over }}" ] && ARGS+=("--no-seq-scan-over" "${{ inputs.no-seq-scan-over }}")
           planpeek "${ARGS[@]}" > "$OUT_MD" || RC=$?
         else
-          echo "Provide either plan-path or both before-path and after-path." >&2
+          echo "Provide scan-path, plan-path, or both before-path and after-path." >&2
           exit 1
         fi
 

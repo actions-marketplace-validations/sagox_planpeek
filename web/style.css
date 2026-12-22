@@ -253,6 +253,15 @@ textarea {
 #flame-container svg .frame-text { fill: #0d1117; font: 600 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; pointer-events: none; }
 #flame-container svg .frame-rect { stroke: #0d1117; stroke-width: 1; rx: 3; ry: 3; transition: opacity 0.12s; }
 #flame-container svg .frame-rect:hover { opacity: 0.85; stroke: #ffffff; stroke-width: 1.5; }
+#flame-container svg .diff-bg { fill: #0d1117; }
+#flame-container svg .diff-card { fill: #161b22; stroke: #30363d; stroke-width: 1; }
+#flame-container svg .diff-track { fill: #1f2630; }
+#flame-container svg .diff-title { fill: #e6edf3; font: 600 15px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+#flame-container svg .diff-subtitle { fill: #8b949e; font: 12px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+#flame-container svg .diff-kpi-label { fill: #8b949e; font: 600 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; text-transform: uppercase; }
+#flame-container svg .diff-kpi-val { font: 700 15px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+#flame-container svg .diff-node-label { font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+#flame-container svg .diff-node-meta { font: 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 
 .results-grid {
   display: grid;

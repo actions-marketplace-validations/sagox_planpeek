@@ -63,6 +63,8 @@ pub struct PlanNode {
     pub sort_space_used_kb: Option<u64>,
     pub strategy: Option<String>,
     pub join_type: Option<String>,
+    pub hash_batches: Option<u64>,
+    pub peak_memory_kb: Option<u64>,
     pub parallel_aware: bool,
     pub detail: Option<String>,
     pub children: Vec<PlanNode>,
@@ -104,6 +106,8 @@ impl Default for PlanNode {
             sort_space_used_kb: None,
             strategy: None,
             join_type: None,
+            hash_batches: None,
+            peak_memory_kb: None,
             parallel_aware: false,
             detail: None,
             children: Vec::new(),
@@ -129,6 +133,55 @@ impl PlanNode {
             Some((act / est, false)) // false = under-estimated
         } else {
             Some((est / act, true)) // true = over-estimated
+        }
+    }
+
+    pub fn effective_misestimate_ratio(&self, limit_cap: Option<f64>) -> Option<(f64, bool)> {
+        let (ratio, is_over) = self.misestimate_ratio()?;
+        if is_over {
+            if let Some(cap) = limit_cap {
+                let actual = self.actual_rows?;
+                if actual <= cap * self.actual_loops.max(1.0) {
+                    return None;
+                }
+            }
+        }
+        Some((ratio, is_over))
+    }
+
+    pub fn child_limit_cap(&self, current_cap: Option<f64>) -> Option<f64> {
+        if matches!(self.node_type.as_str(), "Limit" | "LIMIT") {
+            let cap = self.actual_rows.or(Some(self.plan_rows));
+            match (current_cap, cap) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (None, b) => b,
+                (a, None) => a,
+            }
+        } else if matches!(
+            self.node_type.as_str(),
+            "Sort"
+                | "Materialize"
+                | "Hash"
+                | "Aggregate"
+                | "HashAggregate"
+                | "GroupAggregate"
+                | "MixedAggregate"
+                | "WindowAgg"
+                | "Unique"
+                | "SetOp"
+                | "CTE Scan"
+                | "Memoize"
+                | "SORT"
+                | "TOP_N"
+                | "ORDER_BY"
+                | "HASH_GROUP_BY"
+                | "UNGROUPED_AGGREGATE"
+                | "PERFECT_HASH_GROUP_BY"
+                | "WINDOW"
+        ) {
+            None
+        } else {
+            current_cap
         }
     }
 }

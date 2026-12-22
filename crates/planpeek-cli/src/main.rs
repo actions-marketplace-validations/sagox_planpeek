@@ -4,37 +4,43 @@ mod render;
 use std::env;
 use std::fs;
 use std::io::{self, IsTerminal, Read};
+use std::path::Path;
 use std::process::ExitCode;
 
 use planpeek_core::share::{build_share_url, DEFAULT_PLAYGROUND_BASE};
-use planpeek_core::{analyze_str, diff_strs, render_flamegraph_svg};
+use planpeek_core::{analyze_str, diff_strs, render_diff_svg, render_flamegraph_svg, scan_path};
 
 use crate::render::{
     render_analysis_markdown, render_analysis_text, render_diff_markdown, render_diff_text,
+    render_scan_markdown, render_scan_text,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn print_help() {
     print!(
-        r#"planpeek {VERSION} — Zero-upload SQL EXPLAIN ANALYZE flamegraph, plan diff & index advisor
+        r#"planpeek {VERSION} — Zero-upload SQL EXPLAIN flamegraph, diff SVG, migration auditor & index advisor
 
 USAGE:
   pbpaste | planpeek                         Auto-detect piped plan & analyze
   planpeek [analyze] <file|-> [OPTIONS]      Diagnose bottlenecks, row skew & index DDL
+  planpeek scan [path] [OPTIONS]             Audit *.sql, *.prisma & migrations offline
   planpeek flame <file|-> [OPTIONS]          Render self-contained SVG flamegraph
-  planpeek diff <before> <after> [OPTIONS]   Compare plans & fail CI on regressions
+  planpeek diff <before> <after> [OPTIONS]   Compare plans, write diff SVG & gate CI
   planpeek check <file|-> [OPTIONS]          Enforce latency/skew/scan gates in CI
-  planpeek mcp                               Run offline MCP stdio server
+  planpeek mcp                               Run offline MCP 2.x stdio server
   planpeek completion <bash|zsh|fish>        Print shell completions
 
 OPTIONS:
   --format <text|json|markdown|svg>          Output format (default: text)
   --threshold-ratio <N>                      Row misestimate threshold (default: 10)
-  --out <path>                               Write flamegraph SVG to file
-  --width <px>                               Flamegraph SVG width (default: 1200)
+  --out <path>                               Write flamegraph or diff SVG to file
+  --width <px>                               SVG width in pixels (default: 1200)
   --share-url                                Print zero-upload #plan= playground URL
   --fail-on-regression <pct>                 Exit 2 if diff latency increases > pct% (default: 10)
+  --strict                                   scan: exit 2 if any issue is found
+  --fail-on-warn                             scan: exit 2 if warnings or critical issues exist
+  --max-issues <N>                           scan: exit 2 if total issues exceed N
   --max-ms <N>                               check: fail if total execution exceeds N ms
   --max-misestimate <N>                      check: fail if max row skew >= N
   --no-seq-scan-over <rows>                  check: fail if Seq Scan scans > rows
@@ -74,6 +80,7 @@ fn run() -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "analyze" => cmd_analyze(&args[1..]),
+        "scan" => cmd_scan(&args[1..]),
         "flame" | "flamegraph" => cmd_flame(&args[1..]),
         "diff" => cmd_diff(&args[1..]),
         "check" => cmd_check(&args[1..]),
@@ -168,6 +175,90 @@ fn cmd_analyze(args: &[String]) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
+fn cmd_scan(args: &[String]) -> Result<ExitCode, String> {
+    let mut target_path: Option<String> = None;
+    let mut format = "text".to_string();
+    let mut strict = false;
+    let mut fail_on_warn = false;
+    let mut max_issues: Option<usize> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--format" | "-f" => {
+                i += 1;
+                format = args
+                    .get(i)
+                    .ok_or("--format requires a value")?
+                    .to_ascii_lowercase();
+            }
+            "--strict" => strict = true,
+            "--fail-on-warn" => fail_on_warn = true,
+            "--max-issues" => {
+                i += 1;
+                max_issues = Some(
+                    args.get(i)
+                        .ok_or("--max-issues requires an integer")?
+                        .parse()
+                        .map_err(|_| "invalid --max-issues")?,
+                );
+            }
+            flag if flag.starts_with('-') => {
+                return Err(format!("unknown flag '{flag}'"));
+            }
+            pos => {
+                if target_path.is_none() {
+                    target_path = Some(pos.to_string());
+                } else {
+                    return Err(format!("unexpected argument '{pos}'"));
+                }
+            }
+        }
+        i += 1;
+    }
+
+    let path_str = target_path.unwrap_or_else(|| ".".to_string());
+    let report = scan_path(Path::new(&path_str))?;
+
+    match format.as_str() {
+        "text" => print!("{}", render_scan_text(&report)),
+        "json" => println!("{}", report.to_json()),
+        "markdown" | "md" => print!("{}", render_scan_markdown(&report)),
+        other => return Err(format!("unsupported format '{other}'")),
+    }
+
+    let mut failed = false;
+    if strict && !report.issues.is_empty() {
+        eprintln!(
+            "SCAN FAILED (--strict): {} issue(s) detected",
+            report.issues.len()
+        );
+        failed = true;
+    }
+    if fail_on_warn && (report.critical_count + report.warning_count) > 0 {
+        eprintln!(
+            "SCAN FAILED (--fail-on-warn): {} critical, {} warning issue(s) detected",
+            report.critical_count, report.warning_count
+        );
+        failed = true;
+    }
+    if let Some(limit) = max_issues {
+        if report.issues.len() > limit {
+            eprintln!(
+                "SCAN FAILED (--max-issues {limit}): found {} issue(s)",
+                report.issues.len()
+            );
+            failed = true;
+        }
+    }
+
+    if failed {
+        Ok(ExitCode::from(2))
+    } else {
+        Ok(ExitCode::SUCCESS)
+    }
+}
+
 fn attach_share_url_json(json: String, url: Option<&str>) -> String {
     match url {
         Some(u) if json.ends_with('}') => format!(
@@ -230,6 +321,8 @@ fn cmd_diff(args: &[String]) -> Result<ExitCode, String> {
     let mut files: Vec<String> = Vec::new();
     let mut format = "text".to_string();
     let mut fail_pct: Option<f64> = None;
+    let mut out_path: Option<String> = None;
+    let mut width = 1200u32;
     let mut share_url = false;
 
     let mut i = 0;
@@ -241,6 +334,18 @@ fn cmd_diff(args: &[String]) -> Result<ExitCode, String> {
                     .get(i)
                     .ok_or("--format requires a value")?
                     .to_ascii_lowercase();
+            }
+            "--out" | "-o" => {
+                i += 1;
+                out_path = Some(args.get(i).ok_or("--out requires a path")?.clone());
+            }
+            "--width" => {
+                i += 1;
+                width = args
+                    .get(i)
+                    .ok_or("--width requires a number")?
+                    .parse()
+                    .map_err(|_| "invalid --width")?;
             }
             "--fail-on-regression" => {
                 i += 1;
@@ -279,10 +384,21 @@ fn cmd_diff(args: &[String]) -> Result<ExitCode, String> {
         None
     };
 
+    if let Some(path) = &out_path {
+        let svg = render_diff_svg(&diff, width);
+        fs::write(path, svg.as_bytes()).map_err(|e| format!("failed to write '{path}': {e}"))?;
+        eprintln!("Wrote diff SVG to {path}");
+    }
+
     match format.as_str() {
         "text" => print!("{}", render_diff_text(&diff, url.as_deref())),
         "json" => println!("{}", attach_share_url_json(diff.to_json(), url.as_deref())),
         "markdown" | "md" => print!("{}", render_diff_markdown(&diff, url.as_deref())),
+        "svg" => {
+            if out_path.is_none() {
+                print!("{}", render_diff_svg(&diff, width));
+            }
+        }
         other => return Err(format!("unsupported format '{other}'")),
     }
 
@@ -405,9 +521,9 @@ fn cmd_completion(args: &[String]) -> Result<ExitCode, String> {
             r#"_planpeek() {{
   local cur="${{COMP_WORDS[COMP_CWORD]}}"
   if [[ $COMP_CWORD -eq 1 ]]; then
-    COMPREPLY=( $(compgen -W "analyze flame diff check mcp completion help version" -- "$cur") )
+    COMPREPLY=( $(compgen -W "analyze scan flame diff check mcp completion help version" -- "$cur") )
   else
-    COMPREPLY=( $(compgen -W "--format --threshold-ratio --out --width --share-url --fail-on-regression --max-ms --max-misestimate --no-seq-scan-over --help --version" -- "$cur") )
+    COMPREPLY=( $(compgen -W "--format --threshold-ratio --out --width --share-url --fail-on-regression --strict --fail-on-warn --max-issues --max-ms --max-misestimate --no-seq-scan-over --help --version" -- "$cur") )
   fi
 }}
 complete -F _planpeek planpeek
@@ -415,14 +531,18 @@ complete -F _planpeek planpeek
         ),
         "zsh" => print!(
             r#"#compdef planpeek
-_arguments '1:command:(analyze flame diff check mcp completion help version)' '*:option:(--format --threshold-ratio --out --width --share-url --fail-on-regression --max-ms --max-misestimate --no-seq-scan-over --help --version)'
+_arguments '1:command:(analyze scan flame diff check mcp completion help version)' '*:option:(--format --threshold-ratio --out --width --share-url --fail-on-regression --strict --fail-on-warn --max-issues --max-ms --max-misestimate --no-seq-scan-over --help --version)'
 "#
         ),
         "fish" => print!(
-            r#"complete -c planpeek -n '__fish_use_subcommand' -a 'analyze flame diff check mcp completion help version'
+            r#"complete -c planpeek -n '__fish_use_subcommand' -a 'analyze scan flame diff check mcp completion help version'
 complete -c planpeek -l format -s f -r
+complete -c planpeek -l out -s o -r
 complete -c planpeek -l share-url
 complete -c planpeek -l fail-on-regression -r
+complete -c planpeek -l strict
+complete -c planpeek -l fail-on-warn
+complete -c planpeek -l max-issues -r
 "#
         ),
         other => {

@@ -228,6 +228,16 @@ fn apply_attribute_line(node: &mut PlanNode, line: &str) {
         } else {
             node.sort_method = Some(rest.to_string());
         }
+    } else if let Some(v) = line.strip_prefix("Buckets:") {
+        // Buckets: 1024  Batches: 16  Memory Usage: 4096kB
+        for part in v.split("  ") {
+            let p = part.trim();
+            if let Some(b) = p.strip_prefix("Batches:") {
+                node.hash_batches = b.trim().parse().ok();
+            } else if let Some(m) = p.strip_prefix("Memory Usage:") {
+                node.peak_memory_kb = m.trim().trim_end_matches("kB").trim().parse().ok();
+            }
+        }
     } else if let Some(v) = line.strip_prefix("Buffers:") {
         // Buffers: shared hit=120 read=4500 written=12, temp written=6025
         for section in v.split(',') {
