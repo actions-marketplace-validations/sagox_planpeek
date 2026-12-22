@@ -146,6 +146,12 @@ Compare `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` snapshots exported by your see
 
 ---
 
+## Related Local-First Tools
+
+- **[readme-visual-skill](https://github.com/sagox/readme-visual-skill)** — Audit READMEs (0–100) and generate adaptive dark/light SVG heroes, stack-icon flows, and benchmark cards
+- **[devpad](https://github.com/sagox/devpad)** — 7.1 MB Go single-binary offline developer workbench (`pbpaste | devpad` + `127.0.0.1` UI)
+- **[thinkxray](https://github.com/sagox/thinkxray)** — Zero-config X-Ray for local `~/.claude`, `~/.codex`, and `~/.gemini` agent token burn & loops
+
 ## License
 
 [MIT](LICENSE)
