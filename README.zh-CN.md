@@ -54,6 +54,12 @@ cargo install --git https://github.com/sagox/planpeek
 1. **不连接真实数据库**：`planpeek` 完全离线运行，不读取 `pg_stats` 或现有 `pg_indexes`。生成的 `CREATE INDEX CONCURRENTLY` 语句是基于执行计划过滤与排序谓词的启发式建议，上线前请结合表数据分布与现有索引确认。
 2. **CI Action 依赖已填充数据的执行计划快照**：在空表 CI 数据库上运行 `EXPLAIN` 总会走 `Seq Scan`，请在带有种子数据的集成测试或数据库分支中导出 JSON 快照后再交给 `planpeek` 对比。
 
+## 相关本地优先工具
+
+- **[readme-visual-skill](https://github.com/sagox/readme-visual-skill)** — 离线 README 转换率审计（0–100）与深浅色自适应 SVG / 技术栈架构图生成器
+- **[devpad](https://github.com/sagox/devpad)** — 7.1 MB Go 单文件离线开发者工具箱（`pbpaste | devpad` 与 `127.0.0.1` 本地工作台）
+- **[thinkxray](https://github.com/sagox/thinkxray)** — 零配置扫描本地 `~/.claude`、`~/.codex`、`~/.gemini` 会话日志，定位 Token 浪费与死循环
+
 ## 开源协议
 
 [MIT](LICENSE)
