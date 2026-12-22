@@ -11,7 +11,7 @@
 <text class="title" x="16" y="26">planpeek Flamegraph — PostgreSQL (JSON) (1842.65 ms)</text>
 <text class="subtitle" x="16" y="44">3 nodes · max row skew 142000.0x · buffers hit=412 read=18450</text>
 <g><title>Limit | self: 0.28 ms (100.0%) | total: 1842.19 ms | est rows: 50 | actual rows: 50 | loops: 1 | hit=412 read=18450</title><rect class="frame-rect" x="16.00" y="52.00" width="1168.00" height="28.00" fill="#f7b267" /><text class="frame-text" x="22.00" y="70.00">Limit (100.0%)</text></g>
-<g><title>Sort | self: 251.49 ms (100.0%) | total: 1841.91 ms | est rows: 142000 | actual rows: 50 | loops: 1 | hit=412 read=18450 | ROW SKEW: 2840x</title><rect class="frame-rect" x="16.00" y="83.00" width="1167.82" height="28.00" fill="#ff6b6b" /><text class="frame-text" x="22.00" y="101.00">Sort (100.0%)</text></g>
+<g><title>Sort | self: 251.49 ms (100.0%) | total: 1841.91 ms | est rows: 142000 | actual rows: 50 | loops: 1 | hit=412 read=18450</title><rect class="frame-rect" x="16.00" y="83.00" width="1167.82" height="28.00" fill="#f7b267" /><text class="frame-text" x="22.00" y="101.00">Sort (100.0%)</text></g>
 <g><title>Seq Scan on orders | self: 1590.42 ms (86.3%) | total: 1590.42 ms | est rows: 1 | actual rows: 142000 | loops: 1 | hit=412 read=18450 | ROW SKEW: 142000x</title><rect class="frame-rect" x="16.00" y="114.00" width="1008.37" height="28.00" fill="#ff6b6b" /><text class="frame-text" x="22.00" y="132.00">Seq Scan on orders (86.3%)</text></g>
 <text class="subtitle" x="16" y="179.0">Color key: Red = critical hotspot / >100x row skew · Amber = Seq Scan / warm node · Teal = healthy index/fast op</text>
 </svg>

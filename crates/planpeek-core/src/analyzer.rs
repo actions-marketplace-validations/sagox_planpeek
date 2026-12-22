@@ -39,6 +39,7 @@ pub fn analyze_parsed(mut parsed: ParsedPlan, misestimate_threshold: f64) -> Ana
         has_actual,
         root_weight,
         misestimate_threshold,
+        None,
         &mut hotspots,
         &mut diagnostics,
         &mut max_misestimate_ratio,
@@ -127,6 +128,7 @@ fn collect_stats(
     has_actual: bool,
     root_weight: f64,
     misestimate_threshold: f64,
+    limit_cap: Option<f64>,
     hotspots: &mut Vec<NodeMetric>,
     diagnostics: &mut Vec<Diagnostic>,
     max_misestimate_ratio: &mut f64,
@@ -150,7 +152,8 @@ fn collect_stats(
         node.temp_written
     };
 
-    let misestimate = node.misestimate_ratio().map(|(r, _)| r);
+    let effective_misestimate = node.effective_misestimate_ratio(limit_cap);
+    let misestimate = effective_misestimate.map(|(r, _)| r);
     if let Some(r) = misestimate {
         if r > *max_misestimate_ratio {
             *max_misestimate_ratio = r;
@@ -180,7 +183,7 @@ fn collect_stats(
     });
 
     // 1. Row-estimate skew diagnostic
-    if let Some((ratio, is_over)) = node.misestimate_ratio() {
+    if let Some((ratio, is_over)) = effective_misestimate {
         if ratio >= misestimate_threshold {
             let direction = if is_over {
                 "over-estimated"
@@ -287,6 +290,7 @@ fn collect_stats(
         });
     }
 
+    let child_cap = node.child_limit_cap(limit_cap);
     for child in &node.children {
         collect_stats(
             child,
@@ -294,9 +298,57 @@ fn collect_stats(
             has_actual,
             root_weight,
             misestimate_threshold,
+            child_cap,
             hotspots,
             diagnostics,
             max_misestimate_ratio,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::analyze_str;
+
+    #[test]
+    fn limit_capped_index_scan_is_not_flagged_as_row_misestimate() {
+        let after = include_str!("../../../fixtures/pg_after.json");
+        let after_rep = analyze_str(after, 10.0).unwrap();
+        assert!(
+            after_rep.max_misestimate_ratio < 5.0,
+            "expected max_misestimate_ratio < 5.0 for Limit-capped pg_after.json, got {}",
+            after_rep.max_misestimate_ratio
+        );
+        assert!(
+            !after_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.kind == "row-misestimate"),
+            "expected zero row-misestimate diagnostics on pg_after.json, got {:?}",
+            after_rep.diagnostics
+        );
+
+        let before = include_str!("../../../fixtures/pg_before.json");
+        let before_rep = analyze_str(before, 10.0).unwrap();
+        assert!(
+            before_rep.max_misestimate_ratio >= 142_000.0,
+            "expected pg_before.json to still catch 142000x under-estimate on Seq Scan, got {}",
+            before_rep.max_misestimate_ratio
+        );
+        assert!(
+            before_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.kind == "row-misestimate" && d.title.contains("Seq Scan")),
+            "expected row-misestimate diagnostic on Seq Scan in pg_before.json"
+        );
+        assert!(
+            !before_rep
+                .diagnostics
+                .iter()
+                .any(|d| d.kind == "row-misestimate" && d.title.contains("Sort")),
+            "expected Sort under Limit in pg_before.json not to be flagged as row-misestimate, got {:?}",
+            before_rep.diagnostics
         );
     }
 }

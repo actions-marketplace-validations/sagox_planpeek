@@ -28,7 +28,15 @@ pub fn render_flamegraph_svg(report: &AnalysisReport, width: u32) -> String {
 
     let total_weight = report.root.inclusive_ms.max(0.001);
     let mut rects = Vec::new();
-    collect_rects(&report.root, 0, pad, inner_w, total_weight, &mut rects);
+    collect_rects(
+        &report.root,
+        0,
+        pad,
+        inner_w,
+        total_weight,
+        None,
+        &mut rects,
+    );
 
     let max_depth = rects.iter().map(|r| r.depth).max().unwrap_or(0);
     let body_h = (max_depth as f64 + 1.0) * (row_h + row_gap);
@@ -421,6 +429,7 @@ fn collect_rects(
     x: f64,
     w: f64,
     total_weight: f64,
+    limit_cap: Option<f64>,
     out: &mut Vec<FlameRect>,
 ) {
     let pct = if total_weight > 0.0 {
@@ -440,7 +449,7 @@ fn collect_rects(
         est_rows: node.plan_rows,
         actual_rows: node.actual_rows,
         loops: node.actual_loops,
-        misestimate: node.misestimate_ratio().map(|(r, _)| r),
+        misestimate: node.effective_misestimate_ratio(limit_cap).map(|(r, _)| r),
         shared_hit: node.shared_hit,
         shared_read: node.shared_read,
     });
@@ -449,6 +458,7 @@ fn collect_rects(
         return;
     }
 
+    let child_cap = node.child_limit_cap(limit_cap);
     let child_sum: f64 = node
         .children
         .iter()
@@ -458,7 +468,7 @@ fn collect_rects(
     let mut cursor_x = x;
     for child in &node.children {
         let cw = (child.inclusive_ms.max(0.0001) / denom) * w;
-        collect_rects(child, depth + 1, cursor_x, cw, total_weight, out);
+        collect_rects(child, depth + 1, cursor_x, cw, total_weight, child_cap, out);
         cursor_x += cw;
     }
 }
@@ -531,5 +541,20 @@ mod tests {
         assert!(svg.contains("Seq Scan on orders"));
         assert!(svg.contains("Index Scan on orders"));
         assert!(svg.contains("</svg>"));
+    }
+
+    #[test]
+    fn limit_capped_svgs_omit_false_row_skew() {
+        let before = include_str!("../../../fixtures/pg_before.json");
+        let after = include_str!("../../../fixtures/pg_after.json");
+
+        let after_rep = analyze_str(after, 10.0).unwrap();
+        let after_svg = render_flamegraph_svg(&after_rep, 1200);
+        assert!(!after_svg.contains("ROW SKEW"));
+        assert!(after_svg.contains("max row skew 1.0x"));
+
+        let diff = diff_strs(before, after, 10.0, 10.0).unwrap();
+        let diff_svg = render_diff_svg(&diff, 1200);
+        assert!(diff_svg.contains("Max Row Skew: 142000.0x -&gt; 1.0x"));
     }
 }

@@ -4,6 +4,7 @@
 
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sagox-planpeek-fac00cef/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sagox-planpeek-fac00cef)
 [![sagox/planpeek MCP server](https://glama.ai/mcp/servers/sagox/planpeek/badges/score.svg)](https://glama.ai/mcp/servers/sagox/planpeek)
+[![skills.sh](https://img.shields.io/badge/skills.sh-planpeek-blue)](https://skills.sh/sagox/planpeek/planpeek)
 
 **零数据库连接凭据，~3 ms 离线定位慢 SQL 迁移锁表风险、不可索引谓词与 `EXPLAIN` 性能瓶颈。**
 
@@ -15,7 +16,7 @@
 
 ---
 
-## 核心能力 (`v0.2.0`)
+## 核心能力 (`v0.2.1`)
 
 1. **零配置 SQL / Schema / 迁移审计 (`planpeek scan <path>`):**
    - 自动递归扫描 `*.sql`、`*.prisma` 与迁移目录（跳过 `target/`、`node_modules/`、`.git/`）。
@@ -99,7 +100,8 @@ planpeek check fixtures/pg_after.json --max-ms 25 --max-misestimate 50 --no-seq-
 ## 相关本地优先工具
 
 - **[readme-visual-skill](https://github.com/sagox/readme-visual-skill)** — 离线 README 转换率审计（0–100）与深浅色自适应 SVG / 技术栈架构图生成器
-- **[devpad](https://github.com/sagox/devpad)** — 7.1 MB Go 单文件离线开发者工具箱（`pbpaste | devpad` 与 `127.0.0.1` 本地工作台）
+- **[slide-deck-skill](https://github.com/sagox/slide-deck-skill)** — ~3 ms 将 Markdown 离线转为单文件 12 主题 HTML/PDF 演示文稿与 16:9 SVG
+- **[devpad](https://github.com/sagox/devpad)** — 7.2 MB Go 单文件离线开发者工具箱（`pbpaste | devpad` 与 `127.0.0.1` 本地工作台）
 - **[thinkxray](https://github.com/sagox/thinkxray)** — 零配置扫描本地 `~/.claude`、`~/.codex`、`~/.gemini` 会话日志，定位 Token 浪费与死循环
 
 ## 开源协议

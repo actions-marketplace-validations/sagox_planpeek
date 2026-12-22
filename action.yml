@@ -45,7 +45,7 @@ inputs:
   version:
     description: "planpeek release tag to run (or 'latest')"
     required: false
-    default: "v0.2.0"
+    default: "v0.2.1"
   comment-pr:
     description: "Post or update a summary comment when running on pull_request with GITHUB_TOKEN"
     required: false

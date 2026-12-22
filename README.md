@@ -4,6 +4,7 @@ English | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sagox-planpeek-fac00cef/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sagox-planpeek-fac00cef)
 [![sagox/planpeek MCP server](https://glama.ai/mcp/servers/sagox/planpeek/badges/score.svg)](https://glama.ai/mcp/servers/sagox/planpeek)
+[![skills.sh](https://img.shields.io/badge/skills.sh-planpeek-blue)](https://skills.sh/sagox/planpeek/planpeek)
 
 **Catch slow SQL migrations, non-sargable queries, and `EXPLAIN` bottlenecks offline in ~3 ms — zero DB credentials.**
 
@@ -63,7 +64,7 @@ planpeek — PostgreSQL (JSON) | total: 1842.65 ms | nodes: 3 | max row skew: 14
 
 Top Hotspots (by self time):
   - Seq Scan on orders                   self=1590.42 ms ( 86.3%)  est=1 act=142000  loops=1 [142000x skew]
-  - Sort                                 self= 251.49 ms ( 13.7%)  est=142000 act=50  loops=1 [2840x skew]
+  - Sort                                 self= 251.49 ms ( 13.7%)  est=142000 act=50  loops=1
 
 Index Candidates (heuristic DDL — verify pg_stats/existing indexes):
   CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_orders_org_id_status_created_at ON orders (org_id, status, created_at);
@@ -150,7 +151,7 @@ Run `planpeek` in pull requests to audit migrations (`scan-path`) or diff seeded
 
 ```yaml
 - name: Audit SQL migrations & diff query plans
-  uses: sagox/planpeek@v0.2.0
+  uses: sagox/planpeek@v0.2.1
   with:
     scan-path: db/migrations
     scan-fail-on-warn: "true"
@@ -195,7 +196,8 @@ Single-process stdio MCP throughput (500 calls/tool): `scan_sql_migrations` **28
 ## Related Local-First Tools
 
 - **[readme-visual-skill](https://github.com/sagox/readme-visual-skill)** — Audit READMEs (0–100) and generate adaptive dark/light SVG heroes, stack-icon flows, and benchmark cards
-- **[devpad](https://github.com/sagox/devpad)** — 7.1 MB Go single-binary offline developer workbench (`pbpaste | devpad` + `127.0.0.1` UI)
+- **[slide-deck-skill](https://github.com/sagox/slide-deck-skill)** — Single-file 12-theme HTML/PDF decks & 16:9 SVGs from Markdown in ~3 ms
+- **[devpad](https://github.com/sagox/devpad)** — 7.2 MB Go single-binary offline developer workbench (`pbpaste | devpad` + `127.0.0.1` UI)
 - **[thinkxray](https://github.com/sagox/thinkxray)** — Zero-config X-Ray for local `~/.claude`, `~/.codex`, and `~/.gemini` agent token burn & loops
 
 ## License

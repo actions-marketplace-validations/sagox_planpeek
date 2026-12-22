@@ -135,6 +135,55 @@ impl PlanNode {
             Some((est / act, true)) // true = over-estimated
         }
     }
+
+    pub fn effective_misestimate_ratio(&self, limit_cap: Option<f64>) -> Option<(f64, bool)> {
+        let (ratio, is_over) = self.misestimate_ratio()?;
+        if is_over {
+            if let Some(cap) = limit_cap {
+                let actual = self.actual_rows?;
+                if actual <= cap * self.actual_loops.max(1.0) {
+                    return None;
+                }
+            }
+        }
+        Some((ratio, is_over))
+    }
+
+    pub fn child_limit_cap(&self, current_cap: Option<f64>) -> Option<f64> {
+        if matches!(self.node_type.as_str(), "Limit" | "LIMIT") {
+            let cap = self.actual_rows.or(Some(self.plan_rows));
+            match (current_cap, cap) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (None, b) => b,
+                (a, None) => a,
+            }
+        } else if matches!(
+            self.node_type.as_str(),
+            "Sort"
+                | "Materialize"
+                | "Hash"
+                | "Aggregate"
+                | "HashAggregate"
+                | "GroupAggregate"
+                | "MixedAggregate"
+                | "WindowAgg"
+                | "Unique"
+                | "SetOp"
+                | "CTE Scan"
+                | "Memoize"
+                | "SORT"
+                | "TOP_N"
+                | "ORDER_BY"
+                | "HASH_GROUP_BY"
+                | "UNGROUPED_AGGREGATE"
+                | "PERFECT_HASH_GROUP_BY"
+                | "WINDOW"
+        ) {
+            None
+        } else {
+            current_cap
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

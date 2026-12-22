@@ -4,6 +4,7 @@
 
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-sagox-planpeek-fac00cef/badge.svg)](https://www.tensorblock.co/mcp/servers/github-sagox-planpeek-fac00cef)
 [![sagox/planpeek MCP server](https://glama.ai/mcp/servers/sagox/planpeek/badges/score.svg)](https://glama.ai/mcp/servers/sagox/planpeek)
+[![skills.sh](https://img.shields.io/badge/skills.sh-planpeek-blue)](https://skills.sh/sagox/planpeek/planpeek)
 
 **DB接続情報ゼロ・完全オフラインで SQL マイグレーションのロック危険箇所、非Sargableクエリ、`EXPLAIN` ボトルネックを約 3 ms で検出。**
 
@@ -15,7 +16,7 @@
 
 ---
 
-## 主な機能 (`v0.2.0`)
+## 主な機能 (`v0.2.1`)
 
 1. **ゼロ設定 SQL / Prisma マイグレーション監査 (`planpeek scan <path>`):**
    - `*.sql`、`*.prisma`、マイグレーションファイルを再帰スキャン（`target/`、`node_modules/`、`.git/` は自動スキップ）。
@@ -95,7 +96,8 @@ Linux `x86_64`（Intel Xeon @ 2.30 GHz）、577 KB リリースバイナリで�
 ## 関連ローカルファーストツール
 
 - **[readme-visual-skill](https://github.com/sagox/readme-visual-skill)** — README スコア監査（0–100）とダーク/ライト対応 SVG ヒーロー・構成図ジェネレーター
-- **[devpad](https://github.com/sagox/devpad)** — 7.1 MB Go 製シングルバイナリ・オフライン開発者ワークベンチ
+- **[slide-deck-skill](https://github.com/sagox/slide-deck-skill)** — Markdown から単一ファイル 12 テーマの HTML/PDF スライドと 16:9 SVG を約 3 ms で生成
+- **[devpad](https://github.com/sagox/devpad)** — 7.2 MB Go 製シングルバイナリ・オフライン開発者ワークベンチ
 - **[thinkxray](https://github.com/sagox/thinkxray)** — `~/.claude`、`~/.codex`、`~/.gemini` のトークン消費とループをゼロ設定で可視化
 
 ## ライセンス
